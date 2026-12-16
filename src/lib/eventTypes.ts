@@ -1,0 +1,116 @@
+export const SHOP_EVENT_TYPES = [
+  'author_event',
+  'book_club',
+  'story_time',
+  'listening_party',
+  'live_music',
+  'record_swap',
+  'workshop',
+  'other',
+] as const
+
+export type ShopEventType = (typeof SHOP_EVENT_TYPES)[number]
+
+export const SHOP_EVENT_TYPE_LABELS: Record<ShopEventType, string> = {
+  author_event: 'Author event',
+  book_club: 'Book club',
+  story_time: 'Story time',
+  listening_party: 'Listening party',
+  live_music: 'Live music',
+  record_swap: 'Record swap',
+  workshop: 'Workshop',
+  other: 'Event',
+}
+
+export type ShopEventStatus = 'published' | 'cancelled' | 'hidden'
+
+export type ShopEventSourceKind = 'manual' | 'link_import' | 'auto'
+
+export type ShopEventSourceStatus =
+  | 'ok'
+  | 'no_events_found'
+  | 'blocked_url'
+  | 'robots_disallowed'
+  | 'timeout'
+  | 'not_supported'
+  | 'fetch_failed'
+  | 'rate_limited'
+  | 'dns_not_found'
+  | 'tls_error'
+  | 'not_html'
+  | 'too_large'
+  | `http_${number}`
+
+export type ShopEvent = {
+  id: string
+  shop_id: string
+  title: string
+  event_type: ShopEventType
+  people: string[]
+  starts_at: string
+  ends_at: string | null
+  timezone: string
+  is_free: boolean
+  price_text: string | null
+  event_url: string | null
+  description: string | null
+  status: ShopEventStatus
+  source: ShopEventSourceKind
+  source_url: string | null
+  external_id: string | null
+  edited_manually: boolean
+  people_from_title: boolean
+  last_seen_at: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type ShopEventSource = {
+  id: string
+  shop_id: string
+  url: string
+  active: boolean
+  last_checked_at: string | null
+  last_status: ShopEventSourceStatus | null
+  last_error: string | null
+  last_found_count: number | null
+  consecutive_failures: number
+  created_at: string
+}
+
+export type ShopEventSourceWithShop = ShopEventSource & {
+  shop: {
+    id: string
+    name: string
+    city: string | null
+    state: string | null
+  }
+}
+
+export type ShopEventWithShop = ShopEvent & {
+  shop: {
+    id: string
+    name: string
+    city: string | null
+    state: string | null
+    address: string
+    is_closed: boolean
+    is_archived: boolean
+  }
+}
+
+export type ShopEventInput = {
+  shop_id: string
+  title: string
+  event_type: ShopEventType
+  people: string[]
+  starts_at: string
+  ends_at: string | null
+  timezone: string
+  is_free: boolean
+  price_text: string | null
+  event_url: string | null
+  description: string | null
+  status: ShopEventStatus
+}

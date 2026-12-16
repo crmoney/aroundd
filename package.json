@@ -1,0 +1,55 @@
+{
+  "name": "attyc",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/generate-home-hero-images.mjs && node scripts/generate-blog-sitemap-manifest.mjs && tsc -b && vite build",
+    "build:hero-images": "node scripts/generate-home-hero-images.mjs",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "test:event-reader": "tsx scripts/test-event-reader.mjs",
+    "test:conservative-people": "tsx --test api/_lib/eventNormalize.conservativePeople.test.ts",
+    "test:bookmanager-performers": "tsx --test api/_lib/bookmanager.performers.test.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/instrument-sans": "^5.3.0",
+    "@googlemaps/js-api-loader": "^2.1.1",
+    "@googlemaps/markerclusterer": "^2.6.2",
+    "@marsidev/react-turnstile": "^1.6.1",
+    "@sentry/react": "^10.73.0",
+    "@supabase/supabase-js": "^2.98.0",
+    "date-fns": "^4.4.0",
+    "date-fns-tz": "^3.2.0",
+    "ipaddr.js": "^2.5.0",
+    "lucide-react": "^1.42.0",
+    "node-html-parser": "^9.0.5",
+    "node-ical": "^0.27.3",
+    "perfect-freehand": "^1.2.3",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-helmet-async": "^3.0.0",
+    "react-markdown": "^10.1.0",
+    "react-router-dom": "^7.13.1"
+  },
+  "devDependencies": {
+    "@types/google.maps": "^3.66.2",
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@vercel/node": "^12.0.1",
+    "@vitejs/plugin-react": "^6.1.0",
+    "dotenv": "^18.0.4",
+    "oxlint": "^1.79.0",
+    "sharp": "^0.35.4",
+    "tsx": "^4.21.0",
+    "typescript": "~6.0.2",
+    "vite": "^8.2.2"
+  }
+}

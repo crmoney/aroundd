@@ -1,0 +1,158 @@
+import { useEffect, useRef, useState } from 'react'
+import { searchShopsForTagging, type ShopTagOption } from '../lib/shops'
+import { LiveAlert, LiveStatus } from './LiveMessage'
+
+type ShopPickerProps = {
+  selectedShop: ShopTagOption | null
+  onSelect: (shop: ShopTagOption | null) => void
+  placeholder?: string
+}
+
+function formatShopChipLabel(shop: ShopTagOption): string {
+  const location = [shop.city, shop.state].filter(Boolean).join(', ')
+  return location ? `${shop.name} · ${location}` : shop.name
+}
+
+export function ShopPicker({
+  selectedShop,
+  onSelect,
+  placeholder = 'Search shops by name or city',
+}: ShopPickerProps) {
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<ShopTagOption[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [open, setOpen] = useState(false)
+  const [isSearching, setIsSearching] = useState(!selectedShop)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (selectedShop) {
+      setIsSearching(false)
+    }
+  }, [selectedShop])
+
+  useEffect(() => {
+    if (!isSearching) {
+      setResults([])
+      setOpen(false)
+      return
+    }
+
+    if (!query.trim()) {
+      setResults([])
+      setOpen(false)
+      setError(null)
+      return
+    }
+
+    const timer = window.setTimeout(async () => {
+      setLoading(true)
+      setError(null)
+
+      try {
+        const shops = await searchShopsForTagging(query)
+        setResults(shops)
+        setOpen(true)
+      } catch (err) {
+        console.error('Shop search failed:', err)
+        setResults([])
+        setOpen(false)
+        setError('Shop search failed')
+      } finally {
+        setLoading(false)
+      }
+    }, 300)
+
+    return () => window.clearTimeout(timer)
+  }, [query, isSearching])
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  function handleSelect(shop: ShopTagOption) {
+    onSelect(shop)
+    setQuery('')
+    setIsSearching(false)
+    setOpen(false)
+    setResults([])
+  }
+
+  function handleChangeShop() {
+    onSelect(null)
+    setQuery('')
+    setIsSearching(true)
+    setOpen(false)
+    setResults([])
+    requestAnimationFrame(() => inputRef.current?.focus())
+  }
+
+  function handleInputChange(value: string) {
+    setQuery(value)
+    if (selectedShop) {
+      onSelect(null)
+    }
+  }
+
+  const showEmpty = isSearching && query.trim().length > 0 && !loading && results.length === 0 && !error
+
+  return (
+    <div className="shop-picker">
+      {selectedShop && !isSearching ? (
+        <div className="shop-picker-selected">
+          <span className="shop-picker-chip">{formatShopChipLabel(selectedShop)}</span>
+          <button type="button" className="text-button shop-picker-change" onClick={handleChangeShop}>
+            Change
+          </button>
+        </div>
+      ) : (
+        <div className="autocomplete" ref={containerRef}>
+          <input
+            ref={inputRef}
+            type="search"
+            value={query}
+            placeholder={placeholder}
+            autoComplete="off"
+            onChange={(event) => handleInputChange(event.target.value)}
+            onFocus={() => {
+              if (results.length > 0) setOpen(true)
+            }}
+          />
+          {open && results.length > 0 ? (
+            <ul className="autocomplete-list" role="listbox">
+              {results.map((shop) => (
+                <li key={shop.id}>
+                  <button
+                    type="button"
+                    className="autocomplete-item"
+                    onClick={() => handleSelect(shop)}
+                  >
+                    <strong>{shop.name}</strong>
+                    {[shop.city, shop.state].filter(Boolean).length > 0 ? (
+                      <span>{[shop.city, shop.state].filter(Boolean).join(', ')}</span>
+                    ) : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {showEmpty ? <p className="shop-picker-empty">No matching shops</p> : null}
+        </div>
+      )}
+      <LiveStatus message={loading ? 'Searching shops…' : null} />
+      <LiveAlert message={error} />
+    </div>
+  )
+}

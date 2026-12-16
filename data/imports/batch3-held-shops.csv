@@ -1,0 +1,4 @@
+name,street_address,postal_city,city,state,zip,shop_type,inventory,website,osm_id,photo_file,photo_credit,phone,email,specialties
+Ratty Books,4893 Main St,Jeffersonville,Jeffersonville,NY,,bookstore,new,https://www.rattybooks.com/,,,,,,Children's
+Beldame Books,71 Lawrence St Suite 118E,Glens Falls,Glens Falls,NY,,bookstore,used,https://www.beldamebooks.com/,,,,,beldamebooks@gmail.com,Comics/Graphic Novels
+Kilgore Books & Comics,624 E 13th Ave,Denver,Denver,CO,,bookstore,used,https://www.facebook.com/kilgorebooks,,,,(303) 815-1979,,Comics/Graphic Novels
