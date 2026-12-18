@@ -18,7 +18,7 @@ import {
 import { downloadEventIcs } from '../lib/eventIcs'
 import { formatEventPriceLabel } from '../lib/eventPrice'
 import { getEventById } from '../lib/events'
-import { SHOP_EVENT_TYPE_LABELS } from '../lib/eventTypes'
+import { eventTypeLabel } from '../lib/eventTypes'
 import type { ShopEventWithShop } from '../lib/eventTypes'
 import { formatShopAddress } from '../lib/shopAddress'
 import { NotFoundPage } from './NotFoundPage'
@@ -88,7 +88,7 @@ export function EventDetailPage() {
   const pageTitle = `${event.title} at ${event.shop.name} · ${seoDate} | aroundd`
   const description =
     event.description?.trim() ||
-    `${SHOP_EVENT_TYPE_LABELS[event.event_type]} at ${event.shop.name} in ${event.shop.city ?? 'your city'}.`
+    `${eventTypeLabel(event.event_type)} at ${event.shop.name} in ${event.shop.city ?? 'your city'}.`
 
   return (
     <section className="page event-detail-page">
@@ -136,7 +136,7 @@ export function EventDetailPage() {
           {formatEventDetailDateTimeRange(event.starts_at, event.ends_at, event.timezone)}
         </p>
         <p className="event-detail-meta">
-          {SHOP_EVENT_TYPE_LABELS[event.event_type]}
+          {eventTypeLabel(event.event_type)}
           {priceLabel === 'Free' ? (
             <>
               {' · '}

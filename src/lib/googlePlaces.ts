@@ -74,9 +74,12 @@ export function createSessionToken(): string {
   return crypto.randomUUID()
 }
 
+const THIRTY_MILES_METERS = 30 * 1609.344
+
 export async function autocompletePlaces(
   input: string,
   sessionToken: string,
+  bias?: { lat: number; lng: number },
 ): Promise<PlaceSuggestion[]> {
   if (!input.trim()) return []
 
@@ -91,10 +94,13 @@ export async function autocompletePlaces(
     body: JSON.stringify({
       input,
       sessionToken,
+      includedRegionCodes: ['us'],
       locationBias: {
         circle: {
-          center: US_CENTER,
-          radius: US_BIAS_RADIUS_METERS,
+          center: bias
+            ? { latitude: bias.lat, longitude: bias.lng }
+            : US_CENTER,
+          radius: bias ? Math.min(THIRTY_MILES_METERS, 50_000) : US_BIAS_RADIUS_METERS,
         },
       },
     }),

@@ -1,61 +1,59 @@
-export const TOWNS = [
-  {
-    slug: 'savannah-ga',
-    name: 'Savannah',
-    state: 'GA',
-    label: 'Savannah, GA',
-    hero: '/savannah-hero.jpg',
-    stateNames: ['GA', 'Georgia'],
-    cityNames: ['savannah'],
-  },
-  {
-    slug: 'charleston-sc',
-    name: 'Charleston',
-    state: 'SC',
-    label: 'Charleston, SC',
-    hero: '/charleston-hero.jpg',
-    stateNames: ['SC', 'South Carolina'],
-    cityNames: ['charleston'],
-  },
-  {
-    slug: 'hilton-head-sc',
-    name: 'Hilton Head',
-    state: 'SC',
-    label: 'Hilton Head, SC',
-    hero: '/hiltonhead-hero.jpg',
-    stateNames: ['SC', 'South Carolina'],
-    cityNames: ['hilton head', 'hilton head island'],
-  },
-] as const
+import { assertSupabaseConfigured } from './env'
+import { supabase } from './supabase'
 
-export type Town = (typeof TOWNS)[number]
-export type TownSlug = Town['slug']
+export type Town = {
+  slug: string
+  name: string
+  state: string
+  lat: number
+  lng: number
+  timezone: string
+  hero_image: string
+  is_live: boolean
+  sort_order: number
+}
 
-export function getTownBySlug(slug: string | undefined): Town | null {
+const TOWN_COLUMNS =
+  'slug, name, state, lat, lng, timezone, hero_image, is_live, sort_order'
+
+export function townLabel(town: Pick<Town, 'name' | 'state'>): string {
+  return `${town.name}, ${town.state}`
+}
+
+export async function listTowns(): Promise<Town[]> {
+  assertSupabaseConfigured()
+  const { data, error } = await supabase
+    .from('towns')
+    .select(TOWN_COLUMNS)
+    .order('sort_order', { ascending: true })
+
+  if (error) throw error
+  return data ?? []
+}
+
+let liveTownsRequest: Promise<Town[]> | null = null
+
+export function listLiveTowns(): Promise<Town[]> {
+  if (!liveTownsRequest) {
+    liveTownsRequest = listTowns()
+      .then((towns) => towns.filter((town) => town.is_live))
+      .catch((error) => {
+        liveTownsRequest = null
+        throw error
+      })
+  }
+  return liveTownsRequest
+}
+
+export async function getTownBySlug(slug: string | undefined): Promise<Town | null> {
   if (!slug) return null
-  return TOWNS.find((town) => town.slug === slug) ?? null
-}
+  assertSupabaseConfigured()
+  const { data, error } = await supabase
+    .from('towns')
+    .select(TOWN_COLUMNS)
+    .eq('slug', slug)
+    .maybeSingle()
 
-function normalizeCity(city: string): string {
-  return city.trim().toLowerCase().replace(/\./g, '')
-}
-
-export function cityMatchesTown(city: string | null | undefined, town: Town): boolean {
-  if (!city) return false
-  return town.cityNames.some((name) => normalizeCity(city) === name)
-}
-
-export function townForPlace(place: {
-  city: string | null
-  state: string | null
-}): Town | null {
-  const state = place.state?.trim().toLowerCase()
-  if (!state) return null
-  return (
-    TOWNS.find(
-      (town) =>
-        town.stateNames.some((name) => name.toLowerCase() === state) &&
-        cityMatchesTown(place.city, town),
-    ) ?? null
-  )
+  if (error) throw error
+  return data
 }

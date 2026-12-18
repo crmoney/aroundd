@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { searchShopsForTagging, type ShopTagOption } from '../lib/shops'
+import { searchPlacesInTown, searchShopsForTagging, type ShopTagOption } from '../lib/shops'
 import { LiveAlert, LiveStatus } from './LiveMessage'
 
 type ShopPickerProps = {
   selectedShop: ShopTagOption | null
   onSelect: (shop: ShopTagOption | null) => void
   placeholder?: string
+  townSlug?: string
 }
 
 function formatShopChipLabel(shop: ShopTagOption): string {
@@ -17,6 +18,7 @@ export function ShopPicker({
   selectedShop,
   onSelect,
   placeholder = 'Search places by name or city',
+  townSlug,
 }: ShopPickerProps) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<ShopTagOption[]>([])
@@ -52,7 +54,9 @@ export function ShopPicker({
       setError(null)
 
       try {
-        const shops = await searchShopsForTagging(query)
+        const shops = townSlug
+          ? await searchPlacesInTown(townSlug, query)
+          : await searchShopsForTagging(query)
         setResults(shops)
         setOpen(true)
       } catch (err) {
@@ -66,7 +70,7 @@ export function ShopPicker({
     }, 300)
 
     return () => window.clearTimeout(timer)
-  }, [query, isSearching])
+  }, [query, isSearching, townSlug])
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {

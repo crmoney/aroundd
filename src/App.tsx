@@ -4,11 +4,18 @@ import { GoogleAnalytics } from './components/GoogleAnalytics'
 import { ScrollToTop } from './components/ScrollToTop'
 import { AccessibilityPage } from './pages/AccessibilityPage'
 import { AddPlacePage } from './pages/AddPlacePage'
+import { AdminDashboardPage } from './pages/AdminDashboardPage'
 import { AdminEventSourcesPage } from './pages/AdminEventSourcesPage'
 import { AdminEventsPage } from './pages/AdminEventsPage'
+import { AdminGroupsPage } from './pages/AdminGroupsPage'
+import { AdminGuidesPage } from './pages/AdminGuidesPage'
+import { AdminHappyHoursPage } from './pages/AdminHappyHoursPage'
+import { AdminNewsPage } from './pages/AdminNewsPage'
+import { AdminPlacesPage } from './pages/AdminPlacesPage'
 import { EventsAreaPage } from './pages/EventsAreaPage'
 import { EventsPage } from './pages/EventsPage'
 import { EventsSlugRouter } from './pages/EventsSlugRouter'
+import { GuidePage } from './pages/GuidePage'
 import { HomePage } from './pages/HomePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PlaceDetailPage } from './pages/PlaceDetailPage'
@@ -17,7 +24,6 @@ import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { SignInPage } from './pages/SignInPage'
 import { TermsPage } from './pages/TermsPage'
 import { TownPage } from './pages/TownPage'
-import { TOWNS } from './lib/towns'
 
 function App() {
   return (
@@ -27,9 +33,6 @@ function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
-          {TOWNS.map((town) => (
-            <Route key={town.slug} path={town.slug} element={<TownPage town={town} />} />
-          ))}
           <Route path="places/add" element={<AddPlacePage />} />
           <Route path="places/:placeId" element={<PlaceDetailPage />} />
           <Route path="events" element={<EventsPage />} />
@@ -40,8 +43,16 @@ function App() {
           <Route path="accessibility" element={<AccessibilityPage />} />
           <Route path="sign-in" element={<SignInPage />} />
           <Route path="reset-password" element={<ResetPasswordPage />} />
+          <Route path="admin" element={<AdminDashboardPage />} />
+          <Route path="admin/places" element={<AdminPlacesPage />} />
           <Route path="admin/events" element={<AdminEventsPage />} />
           <Route path="admin/event-sources" element={<AdminEventSourcesPage />} />
+          <Route path="admin/happy-hours" element={<AdminHappyHoursPage />} />
+          <Route path="admin/groups" element={<AdminGroupsPage />} />
+          <Route path="admin/news" element={<AdminNewsPage />} />
+          <Route path="admin/guides" element={<AdminGuidesPage />} />
+          <Route path=":townSlug/guides/:guideSlug" element={<GuidePage />} />
+          <Route path=":townSlug" element={<TownPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

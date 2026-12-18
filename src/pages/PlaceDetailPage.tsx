@@ -13,7 +13,7 @@ import { formatShopAddress } from '../lib/shopAddress'
 import { getShopById } from '../lib/shops'
 import { normalizeShopWebsite } from '../lib/shopWebsite'
 import { absoluteUrl } from '../lib/site'
-import { townForPlace } from '../lib/towns'
+import { getTownBySlug, townLabel, type Town } from '../lib/towns'
 import type { Shop } from '../types/database'
 
 function placeLocation(place: Shop): string {
@@ -60,6 +60,7 @@ export function PlaceDetailPage() {
   const [events, setEvents] = useState<ShopEventWithShop[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [town, setTown] = useState<Town | null>(null)
 
   useEffect(() => {
     if (!placeId) return
@@ -106,9 +107,23 @@ export function PlaceDetailPage() {
     }
   }, [placeId])
 
-  const town = place ? townForPlace(place) : null
-  const backHref = town ? `/${town.slug}` : '/'
-  const backLabel = town ? town.label : 'All towns'
+  useEffect(() => {
+    if (!place?.town) return
+    let cancelled = false
+    getTownBySlug(place.town)
+      .then((loaded) => {
+        if (!cancelled) setTown(loaded)
+      })
+      .catch(() => {
+        if (!cancelled) setTown(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [place])
+
+  const backHref = town ? `/${town.slug}` : place?.town ? `/${place.town}` : '/'
+  const backLabel = town ? townLabel(town) : 'All towns'
 
   if (loading) {
     return (

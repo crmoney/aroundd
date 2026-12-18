@@ -8,11 +8,13 @@ import { LiveAlert, LiveStatus } from './LiveMessage'
 
 type ShopSearchStepProps = {
   initialQuery?: string
+  bias?: { lat: number; lng: number }
   onSelect: (suggestion: PlaceSuggestion) => void
 }
 
 export function ShopSearchStep({
   initialQuery = '',
+  bias,
   onSelect,
 }: ShopSearchStepProps) {
   const [query, setQuery] = useState(initialQuery)
@@ -35,7 +37,7 @@ export function ShopSearchStep({
       setError(null)
 
       try {
-        const results = await autocompletePlaces(query, sessionTokenRef.current)
+        const results = await autocompletePlaces(query, sessionTokenRef.current, bias)
         setSuggestions(results)
         setOpen(results.length > 0)
       } catch (err) {
@@ -48,7 +50,7 @@ export function ShopSearchStep({
     }, 300)
 
     return () => window.clearTimeout(timer)
-  }, [query])
+  }, [query, bias])
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {

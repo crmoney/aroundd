@@ -147,6 +147,103 @@ textarea {
   margin: 1.5rem auto 0;
 }
 
+.hub-section {
+  margin-top: 2rem;
+}
+
+.hub-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.hub-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.hub-row {
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.hub-row h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.2rem;
+}
+
+.hub-meta {
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+.guide-card {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+  margin-bottom: 0.6rem;
+  text-decoration: none;
+  color: inherit;
+}
+
+.guide-card h3 {
+  color: var(--primary);
+  margin-bottom: 0.25rem;
+}
+
+.guide-body h2,
+.guide-body h3 {
+  margin-top: 1.25rem;
+}
+
+.guide-body p,
+.guide-body ul,
+.guide-body ol {
+  margin-bottom: 0.8rem;
+}
+
+.guide-body ul,
+.guide-body ol {
+  padding-left: 1.2rem;
+}
+
+.day-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.8rem;
+}
+
+.day-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+}
+
+fieldset.field {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+fieldset.field legend {
+  padding: 0;
+  margin-bottom: 0.3rem;
+}
+
 .badge {
   display: inline-block;
   background: var(--highlight);
@@ -417,7 +514,8 @@ textarea {
 
 .admin-nav {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
   margin-bottom: 1rem;
 }
 

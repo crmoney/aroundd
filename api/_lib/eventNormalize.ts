@@ -1,11 +1,17 @@
 export type AutoEventType =
-  | 'author_event'
-  | 'book_club'
-  | 'story_time'
-  | 'listening_party'
   | 'live_music'
-  | 'record_swap'
+  | 'trivia'
+  | 'comedy'
+  | 'art'
+  | 'market'
+  | 'festival'
+  | 'food_drink'
+  | 'outdoors'
+  | 'fitness'
+  | 'community'
+  | 'family'
   | 'workshop'
+  | 'nightlife'
   | 'other'
 
 const TITLE_LABEL_PREFIX =
@@ -39,18 +45,19 @@ export function formatAutoPriceLabel(isFree: boolean, priceText: string | null):
 
 export function guessEventType(title: string, performers: string[]): AutoEventType {
   const hay = `${title} ${performers.join(' ')}`.toLowerCase()
-  if (/\bbook club\b|\bbook group\b|\breading group\b/.test(hay)) return 'book_club'
-  if (/\bstory\s*time\b|\bstorytime\b/.test(hay)) return 'story_time'
-  if (/\blistening party\b/.test(hay)) return 'listening_party'
-  if (/\bconcert\b|\blive\b|\bin[- ]store performance\b/.test(hay)) return 'live_music'
-  if (/\bswap\b/.test(hay)) return 'record_swap'
+  if (/\btrivia\b/.test(hay)) return 'trivia'
+  if (/\bcomedy\b|\bstand[- ]?up\b/.test(hay)) return 'comedy'
+  if (/\bfestival\b/.test(hay)) return 'festival'
+  if (/\bfarmers?\s+market\b|\bmarket\b/.test(hay)) return 'market'
+  if (/\bconcert\b|\blive music\b|\bband\b/.test(hay)) return 'live_music'
   if (/\bworkshop\b|\bclass\b/.test(hay)) return 'workshop'
-  if (
-    /\bauthor\b|\bsigning\b|\breading\b|\bin conversation\b|\blaunch\b/.test(hay) ||
-    performers.length > 0
-  ) {
-    return 'author_event'
-  }
+  if (/\byoga\b|\brun club\b|\bfitness\b|\b5k\b/.test(hay)) return 'fitness'
+  if (/\bhike\b|\boutdoor/.test(hay)) return 'outdoors'
+  if (/\bstory\s*time\b|\bstorytime\b|\bfamily\b|\bkids\b/.test(hay)) return 'family'
+  if (/\bwine\b|\bbeer\b|\btasting\b|\bbrunch\b|\bdinner\b/.test(hay)) return 'food_drink'
+  if (/\bnightlife\b|\bdj\b|\bdance party\b/.test(hay)) return 'nightlife'
+  if (/\bgallery\b|\bexhibit|\bart show\b/.test(hay)) return 'art'
+  if (/\bbook club\b|\bcommunity\b|\bmeetup\b|\bvolunteer\b/.test(hay)) return 'community'
   return 'other'
 }
 

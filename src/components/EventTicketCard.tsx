@@ -7,7 +7,7 @@ import {
 } from '../lib/eventDateTime'
 import { shouldShowEventPeopleLine } from '../lib/eventImport'
 import { formatEventPriceLabel } from '../lib/eventPrice'
-import { SHOP_EVENT_TYPE_LABELS } from '../lib/eventTypes'
+import { eventTypeLabel } from '../lib/eventTypes'
 import type { ShopEventWithShop } from '../lib/eventTypes'
 
 type EventTicketCardProps = {
@@ -35,7 +35,7 @@ export function EventTicketCard({
   const priceLabel = formatEventPriceLabel(event.is_free, event.price_text)
   const metaParts = [
     formatEventCardDateTime(event.starts_at, event.timezone),
-    SHOP_EVENT_TYPE_LABELS[event.event_type],
+    eventTypeLabel(event.event_type),
     priceLabel === 'Free' ? null : priceLabel,
   ].filter((part): part is string => Boolean(part))
   const showPeople = variant === 'full' && shouldShowEventPeopleLine(event.title, people)

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { isAdminEmail } from '../lib/admin'
 import { useAuth } from '../lib/auth'
-import { TOWNS } from '../lib/towns'
+import { useLiveTowns } from '../lib/useLiveTowns'
 
 const linkClassName = ({ isActive }: { isActive: boolean }) =>
   isActive ? 'nav-link nav-link-active' : 'nav-link'
@@ -12,6 +12,7 @@ export function Navigation() {
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
   const isAdmin = isAdminEmail(user?.email)
+  const { towns } = useLiveTowns()
 
   useEffect(() => {
     setMenuOpen(false)
@@ -55,7 +56,7 @@ export function Navigation() {
       </button>
 
       <div id="site-nav-menu" className="nav-links">
-        {TOWNS.map((town) => (
+        {towns.map((town) => (
           <NavLink key={town.slug} to={`/${town.slug}`} className={linkClassName} onClick={closeMenu}>
             {town.name}
           </NavLink>
@@ -68,7 +69,7 @@ export function Navigation() {
             <NavLink to="/places/add" className={linkClassName} onClick={closeMenu}>
               Add a place
             </NavLink>
-            <NavLink to="/admin/events" className={linkClassName} onClick={closeMenu}>
+            <NavLink to="/admin" className={linkClassName} onClick={closeMenu}>
               Admin
             </NavLink>
           </>

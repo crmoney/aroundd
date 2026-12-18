@@ -1,25 +1,44 @@
 export const SHOP_EVENT_TYPES = [
-  'author_event',
-  'book_club',
-  'story_time',
-  'listening_party',
   'live_music',
-  'record_swap',
+  'trivia',
+  'comedy',
+  'art',
+  'market',
+  'festival',
+  'food_drink',
+  'outdoors',
+  'fitness',
+  'community',
+  'family',
   'workshop',
+  'nightlife',
   'other',
 ] as const
 
 export type ShopEventType = (typeof SHOP_EVENT_TYPES)[number]
 
 export const SHOP_EVENT_TYPE_LABELS: Record<ShopEventType, string> = {
-  author_event: 'Talk',
-  book_club: 'Club meetup',
-  story_time: 'Story time',
-  listening_party: 'Listening session',
   live_music: 'Live music',
-  record_swap: 'Swap',
+  trivia: 'Trivia',
+  comedy: 'Comedy',
+  art: 'Art',
+  market: 'Market',
+  festival: 'Festival',
+  food_drink: 'Food & drink',
+  outdoors: 'Outdoors',
+  fitness: 'Fitness',
+  community: 'Community',
+  family: 'Family',
   workshop: 'Workshop',
-  other: 'Event',
+  nightlife: 'Nightlife',
+  other: 'Other',
+}
+
+export function eventTypeLabel(type: string): string {
+  if ((SHOP_EVENT_TYPES as readonly string[]).includes(type)) {
+    return SHOP_EVENT_TYPE_LABELS[type as ShopEventType]
+  }
+  return 'Event'
 }
 
 export type ShopEventStatus = 'published' | 'cancelled' | 'hidden'

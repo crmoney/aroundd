@@ -1,10 +1,13 @@
 import { Link, NavLink } from 'react-router-dom'
-import { TOWNS } from '../lib/towns'
+import { townLabel } from '../lib/towns'
+import { useLiveTowns } from '../lib/useLiveTowns'
 
 const footerLinkClassName = ({ isActive }: { isActive: boolean }) =>
   isActive ? 'footer-link footer-link-active' : 'footer-link'
 
 export function Footer() {
+  const { towns } = useLiveTowns()
+
   return (
     <footer className="site-footer">
       <div className="site-container site-footer-inner">
@@ -13,17 +16,19 @@ export function Footer() {
             <Link to="/" className="site-footer-logo-link">
               aroundd
             </Link>
-            <p className="site-footer-tagline">Places and events, town by town.</p>
+            <p className="site-footer-tagline">
+              What&apos;s happening, where to go, and how to find your people.
+            </p>
           </div>
 
           <div className="site-footer-links">
             <div className="site-footer-column">
               <h2 className="site-footer-heading">Towns</h2>
               <ul className="site-footer-list">
-                {TOWNS.map((town) => (
+                {towns.map((town) => (
                   <li key={town.slug}>
                     <NavLink to={`/${town.slug}`} className={footerLinkClassName}>
-                      {town.label}
+                      {townLabel(town)}
                     </NavLink>
                   </li>
                 ))}

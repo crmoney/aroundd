@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { formatEventListTime } from '../lib/eventDateTime'
 import { formatEventPriceLabel } from '../lib/eventPrice'
-import { SHOP_EVENT_TYPE_LABELS } from '../lib/eventTypes'
+import { eventTypeLabel } from '../lib/eventTypes'
 import type { ShopEventWithShop } from '../lib/eventTypes'
 
 type EventCompactRowProps = {
@@ -32,7 +32,7 @@ function EventCompactRowInner({ event, showPeople }: EventCompactRowProps) {
           <span className="event-compact-meta-sep" aria-hidden="true">
             {' · '}
           </span>
-          <span>{SHOP_EVENT_TYPE_LABELS[event.event_type]}</span>
+          <span>{eventTypeLabel(event.event_type)}</span>
           {priceLabel ? (
             <>
               <span className="event-compact-meta-sep" aria-hidden="true">

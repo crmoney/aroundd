@@ -136,6 +136,18 @@ function cityListWindowEndIso(withinDays = EVENT_CITY_LIST_WINDOW_DAYS): string 
 }
 
 async function shopIdsForEventCitySlug(slug: string): Promise<string[]> {
+  const { data: townShops, error: townError } = await supabase
+    .from('shops')
+    .select('id')
+    .eq('town', slug)
+    .eq('is_archived', false)
+    .eq('is_closed', false)
+
+  if (townError) throw new Error(formatSupabaseError(townError, 'Failed to resolve city shops'))
+  if (townShops && townShops.length > 0) {
+    return townShops.map((shop) => shop.id)
+  }
+
   const parsed = parseEventCitySlug(slug)
   let query = supabase
     .from('shops')

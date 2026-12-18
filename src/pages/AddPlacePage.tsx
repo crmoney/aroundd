@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AuthPrompt } from '../components/AuthPrompt'
 import { LiveAlert, LiveStatus } from '../components/LiveMessage'
 import { PageMeta } from '../components/PageMeta'
@@ -10,18 +10,47 @@ import { useAuth } from '../lib/auth'
 import { ARCHIVED_SHOP_MESSAGE, BLOCKED_CHAIN_MESSAGE, isBlockedChainName } from '../lib/chainBlocklist'
 import { createSessionToken, fetchPlaceDetails, type PlaceSuggestion } from '../lib/googlePlaces'
 import { createShop, findShopByGooglePlaceId } from '../lib/shops'
+import { listTowns, type Town } from '../lib/towns'
 
 export function AddPlacePage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { user, loading: authLoading } = useAuth()
+  const [towns, setTowns] = useState<Town[]>([])
+  const [townSlug, setTownSlug] = useState(searchParams.get('town') ?? '')
+  const [neighborhood, setNeighborhood] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const sessionTokenRef = useRef(createSessionToken())
   const isAdmin = isAdminEmail(user?.email)
+  const town = towns.find((item) => item.slug === townSlug) ?? null
+  const bias = useMemo(
+    () => (town ? { lat: town.lat, lng: town.lng } : undefined),
+    [town],
+  )
+
+  useEffect(() => {
+    if (!isAdmin) return
+    let cancelled = false
+    listTowns()
+      .then((rows) => {
+        if (!cancelled) setTowns(rows)
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load towns')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isAdmin])
 
   async function handlePlaceSelect(suggestion: PlaceSuggestion) {
     if (!user || !isAdmin) {
       setError('Sign in with an admin account to add a place.')
+      return
+    }
+    if (!townSlug) {
+      setError('Choose a town first.')
       return
     }
 
@@ -69,6 +98,8 @@ export function AddPlacePage() {
         website: details.website,
         google_place_id: details.placeId,
         created_by: user.id,
+        town: townSlug,
+        neighborhood: neighborhood.trim() || null,
       })
 
       trackPlaceAdded(place.id)
@@ -88,21 +119,18 @@ export function AddPlacePage() {
         path="/places/add"
         noIndex
       />
-      <Link to="/" className="back-link">
-        Home
+      <Link to="/admin/places" className="back-link">
+        Places
       </Link>
       <h1>Add a place</h1>
       <p className="lead">
-        Search for a business. Choosing a result saves its name, address, phone, website, and hours.
+        Choose a town, then search for a business. Choosing a result saves its name, address, phone, website, and hours.
       </p>
 
       {authLoading ? <LiveStatus message="Checking sign-in…" /> : null}
 
       {!authLoading && !user ? (
-        <AuthPrompt
-          title="Sign in"
-          description="Admin sign-in is required to add a place."
-        />
+        <AuthPrompt title="Sign in" description="Admin sign-in is required to add a place." />
       ) : null}
 
       {!authLoading && user && !isAdmin ? (
@@ -111,7 +139,26 @@ export function AddPlacePage() {
 
       {!authLoading && isAdmin ? (
         <>
-          <ShopSearchStep onSelect={handlePlaceSelect} />
+          <label className="field">
+            <span>Town</span>
+            <select value={townSlug} onChange={(event) => setTownSlug(event.target.value)} required>
+              <option value="">Choose a town</option>
+              {towns.map((item) => (
+                <option key={item.slug} value={item.slug}>
+                  {item.name}, {item.state}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Neighborhood</span>
+            <input
+              value={neighborhood}
+              onChange={(event) => setNeighborhood(event.target.value)}
+              placeholder="Optional"
+            />
+          </label>
+          {town ? <ShopSearchStep bias={bias} onSelect={handlePlaceSelect} /> : null}
           <LiveStatus message={loading ? 'Saving place…' : null} />
           <LiveAlert message={error} />
         </>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { AdminNav } from '../components/AdminNav'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ShopPicker } from '../components/ShopPicker'
@@ -67,7 +68,7 @@ function emptyForm(): FormState {
   return {
     shop: null,
     title: '',
-    event_type: 'author_event',
+    event_type: 'other',
     peopleText: '',
     date: '',
     startTime: '',
@@ -95,7 +96,9 @@ function formFromEvent(event: ShopEventWithShop, omitDate = false): FormState {
       state: event.shop.state,
     },
     title: event.title,
-    event_type: event.event_type,
+    event_type: (SHOP_EVENT_TYPES as readonly string[]).includes(event.event_type)
+      ? event.event_type
+      : 'other',
     peopleText: formatPeopleInput(event.people),
     date: omitDate ? '' : parts.date,
     startTime: omitDate ? '' : parts.time,
@@ -377,12 +380,15 @@ export function AdminEventsPage() {
   return (
     <section className="page admin-events-page">
       <AdminNav />
-      <div className="admin-events-header">
+      <div className="hub-section-header">
         <h1>Events</h1>
         <button type="button" className="button" onClick={openCreate}>
           Add event
         </button>
       </div>
+      <p>
+        <Link to="/admin/event-sources">Event sources</Link>
+      </p>
 
       {loading ? <LiveStatus message="Loading events…" /> : null}
       {error ? <LiveAlert message={error} /> : null}

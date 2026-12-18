@@ -14,6 +14,8 @@ export type Shop = {
   created_by: string | null
   is_closed: boolean
   is_archived: boolean
+  town: string | null
+  neighborhood: string | null
 }
 
 export type NewShopInput = {
@@ -28,4 +30,6 @@ export type NewShopInput = {
   website: string | null
   google_place_id: string | null
   created_by: string | null
+  town: string
+  neighborhood: string | null
 }
