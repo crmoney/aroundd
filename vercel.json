@@ -6,6 +6,15 @@
   "functions": {
     "api/quick-add-extract.ts": {
       "maxDuration": 60
+    },
+    "api/sync-event-source.ts": {
+      "maxDuration": 60
+    },
+    "api/sync-news-source.ts": {
+      "maxDuration": 60
+    },
+    "api/cron/sync-events.ts": {
+      "maxDuration": 60
     }
   }
 }

@@ -32,7 +32,6 @@ export function EventsCityPicker({
 
   useEffect(() => {
     let cancelled = false
-    setMetroLoading(true)
     Promise.all(
       METRO_AREAS.map(async (area) => {
         const count = await countEventsNearForPicker(area.lat, area.lng, area.radiusMiles, 30)

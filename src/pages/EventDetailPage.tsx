@@ -27,7 +27,8 @@ export function EventDetailPage() {
   const { slugOrId } = useParams<{ slugOrId: string }>()
   const eventId = slugOrId
   const [event, setEvent] = useState<ShopEventWithShop | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loadedId, setLoadedId] = useState<string | null>(null)
+  const loading = loadedId !== eventId
   const [notFound, setNotFound] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -35,17 +36,17 @@ export function EventDetailPage() {
     if (!eventId) return
 
     let cancelled = false
-    setLoading(true)
-    setError(null)
-    setNotFound(false)
 
     getEventById(eventId)
       .then((loaded) => {
         if (cancelled) return
+        setError(null)
         if (!loaded || loaded.shop.is_archived) {
           setNotFound(true)
+          setEvent(null)
           return
         }
+        setNotFound(false)
         setEvent(loaded)
         trackEventView({ event_type: loaded.event_type })
       })
@@ -55,7 +56,7 @@ export function EventDetailPage() {
         }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) setLoadedId(eventId)
       })
 
     return () => {

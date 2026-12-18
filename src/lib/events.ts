@@ -17,7 +17,13 @@ import { buildIlikePattern, sanitizeUserFilterText } from './postgrestFilter'
 import { assertSupabaseConfigured } from './env'
 import { supabase } from './supabase'
 import { eventListCutoffIso, isEventPast } from './eventDateTime'
-import type { ShopEventInput, ShopEventStatus, ShopEventType, ShopEventWithShop } from './eventTypes'
+import type {
+  AdminShopEvent,
+  ShopEventInput,
+  ShopEventStatus,
+  ShopEventType,
+  ShopEventWithShop,
+} from './eventTypes'
 
 const SHOP_SELECT =
   'id, name, city, state, address, google_place_id, is_closed, is_archived'
@@ -96,6 +102,24 @@ function mapEventRow(row: Record<string, unknown>): ShopEventWithShop | null {
     people_from_title: event.people_from_title === true,
     shop,
   }
+}
+
+function mapAdminEventRow(row: Record<string, unknown>): AdminShopEvent {
+  const shopRaw = row.shop as AdminShopEvent['shop'] | AdminShopEvent['shop'][] | null
+  const shop = Array.isArray(shopRaw) ? (shopRaw[0] ?? null) : shopRaw
+  const { shop: _shop, ...event } = row
+  return {
+    ...(event as AdminShopEvent),
+    people_from_title: event.people_from_title === true,
+    shop: shop ?? null,
+  }
+}
+
+async function townForShop(shopId: string | null): Promise<string | null> {
+  if (!shopId) return null
+  const { data, error } = await supabase.from('shops').select('town').eq('id', shopId).maybeSingle()
+  if (error) throw new Error(formatSupabaseError(error, 'Failed to load place'))
+  return (data?.town as string | null | undefined) ?? null
 }
 
 function resolveNearTarget(filters: PublicEventsFilters): {
@@ -418,7 +442,7 @@ export async function getEventById(id: string): Promise<ShopEventWithShop | null
   return mapEventRow(asEventRow(data))
 }
 
-export async function getAdminEvents(): Promise<ShopEventWithShop[]> {
+export async function getAdminEvents(): Promise<AdminShopEvent[]> {
   assertSupabaseConfigured()
   const { data, error } = await supabase
     .from('shop_events')
@@ -428,8 +452,8 @@ export async function getAdminEvents(): Promise<ShopEventWithShop[]> {
   if (error) throw new Error(formatSupabaseError(error, 'Failed to load events'))
 
   return (data ?? [])
-    .map((row) => mapEventRow(asEventRow(row)))
-    .filter((event): event is ShopEventWithShop => event != null)
+    .map((row) => mapAdminEventRow(asEventRow(row)))
+    .filter((event) => !event.shop?.is_archived)
 }
 
 export async function createShopEvent(
@@ -437,10 +461,12 @@ export async function createShopEvent(
   createdBy: string,
   options?: { source?: 'manual' | 'link_import'; source_url?: string | null },
 ): Promise<ShopEventWithShop> {
+  const town = await townForShop(input.shop_id)
   const { data, error } = await supabase
     .from('shop_events')
     .insert({
       ...input,
+      town,
       created_by: createdBy,
       source: options?.source ?? 'manual',
       source_url: options?.source_url ?? null,
@@ -458,11 +484,13 @@ export async function updateShopEvent(
   id: string,
   input: ShopEventInput,
   options?: { markEditedManually?: boolean },
-): Promise<ShopEventWithShop> {
+): Promise<AdminShopEvent> {
+  const town = await townForShop(input.shop_id)
   const { data, error } = await supabase
     .from('shop_events')
     .update({
       ...input,
+      ...(town ? { town } : {}),
       ...(options?.markEditedManually ? { edited_manually: true } : {}),
     })
     .eq('id', id)
@@ -470,9 +498,7 @@ export async function updateShopEvent(
     .single()
 
   if (error) throw new Error(formatSupabaseError(error, 'Failed to update event'))
-  const mapped = mapEventRow(asEventRow(data))
-  if (!mapped) throw new Error('Failed to load updated event')
-  return mapped
+  return mapAdminEventRow(asEventRow(data))
 }
 
 export async function setShopEventStatus(

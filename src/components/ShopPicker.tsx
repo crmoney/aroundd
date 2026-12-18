@@ -29,25 +29,14 @@ export function ShopPicker({
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    if (selectedShop) {
-      setIsSearching(false)
-    }
-  }, [selectedShop])
+  const [previousShop, setPreviousShop] = useState(selectedShop)
+  if (selectedShop !== previousShop) {
+    setPreviousShop(selectedShop)
+    if (selectedShop) setIsSearching(false)
+  }
 
   useEffect(() => {
-    if (!isSearching) {
-      setResults([])
-      setOpen(false)
-      return
-    }
-
-    if (!query.trim()) {
-      setResults([])
-      setOpen(false)
-      setError(null)
-      return
-    }
+    if (!isSearching || !query.trim()) return
 
     const timer = window.setTimeout(async () => {
       setLoading(true)
@@ -105,6 +94,11 @@ export function ShopPicker({
 
   function handleInputChange(value: string) {
     setQuery(value)
+    if (!value.trim()) {
+      setResults([])
+      setOpen(false)
+      setError(null)
+    }
     if (selectedShop) {
       onSelect(null)
     }

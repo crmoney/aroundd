@@ -801,6 +801,54 @@ fieldset.field legend {
   padding-left: 1.1rem;
 }
 
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.admin-nav-count {
+  margin-left: 0.3rem;
+}
+
+.review-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.review-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.review-item h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.review-item p {
+  margin: 0;
+}
+
+.review-item .tag {
+  margin-left: 0.4rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.url-cell {
+  max-width: 16rem;
+  overflow-wrap: anywhere;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;

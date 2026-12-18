@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { AdminNav } from '../components/AdminNav'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ShopPicker } from '../components/ShopPicker'
@@ -29,7 +29,7 @@ import {
   type ShopEventInput,
   type ShopEventStatus,
   type ShopEventType,
-  type ShopEventWithShop,
+  type AdminShopEvent,
 } from '../lib/eventTypes'
 import {
   applyImportWithShopMatch,
@@ -46,10 +46,23 @@ type FormMode =
   | { kind: 'closed' }
   | { kind: 'create' }
   | { kind: 'edit'; eventId: string }
-  | { kind: 'duplicate'; source: ShopEventWithShop }
+  | { kind: 'duplicate'; source: AdminShopEvent }
+
+const STATUS_LABELS: Record<ShopEventStatus, string> = {
+  published: 'Published',
+  pending: 'Waiting for review',
+  cancelled: 'Cancelled',
+  hidden: 'Hidden',
+}
+
+function eventPlaceLabel(event: AdminShopEvent): string {
+  return event.shop?.name ?? event.venue_name ?? '—'
+}
 
 type FormState = {
   shop: ShopTagOption | null
+  /** Venue text from a town-wide source when no place is attached. */
+  venueName: string | null
   title: string
   event_type: ShopEventType
   peopleText: string
@@ -67,6 +80,7 @@ type FormState = {
 function emptyForm(): FormState {
   return {
     shop: null,
+    venueName: null,
     title: '',
     event_type: 'other',
     peopleText: '',
@@ -82,19 +96,22 @@ function emptyForm(): FormState {
   }
 }
 
-function formFromEvent(event: ShopEventWithShop, omitDate = false): FormState {
+function formFromEvent(event: AdminShopEvent, omitDate = false): FormState {
   const parts = utcIsoToZonedParts(event.starts_at, event.timezone)
   const endParts = event.ends_at
     ? utcIsoToZonedParts(event.ends_at, event.timezone)
     : { time: '' }
 
   return {
-    shop: {
-      id: event.shop.id,
-      name: event.shop.name,
-      city: event.shop.city,
-      state: event.shop.state,
-    },
+    shop: event.shop
+      ? {
+          id: event.shop.id,
+          name: event.shop.name,
+          city: event.shop.city,
+          state: event.shop.state,
+        }
+      : null,
+    venueName: event.shop ? null : event.venue_name,
     title: event.title,
     event_type: (SHOP_EVENT_TYPES as readonly string[]).includes(event.event_type)
       ? event.event_type
@@ -113,7 +130,7 @@ function formFromEvent(event: ShopEventWithShop, omitDate = false): FormState {
 }
 
 function buildInput(form: FormState): ShopEventInput {
-  if (!form.shop) throw new Error('Choose a place')
+  if (!form.shop && !form.venueName) throw new Error('Choose a place')
   if (!form.date || !form.startTime) throw new Error('Date and start time are required')
   if (!form.title.trim()) throw new Error('Title is required')
 
@@ -137,7 +154,7 @@ function buildInput(form: FormState): ShopEventInput {
   }
 
   return {
-    shop_id: form.shop.id,
+    shop_id: form.shop?.id ?? null,
     title: form.title.trim(),
     event_type: form.event_type,
     people: parsePeopleInput(form.peopleText),
@@ -156,47 +173,79 @@ export function AdminEventsPage() {
   const { user, loading: authLoading } = useAuth()
   const authorized = isAdminEmail(user?.email)
 
-  const [events, setEvents] = useState<ShopEventWithShop[]>([])
-  const [loading, setLoading] = useState(false)
+  const [searchParams] = useSearchParams()
+  const [openedEditId, setOpenedEditId] = useState<string | null>(null)
+  const [events, setEvents] = useState<AdminShopEvent[]>([])
+  const [loadedAt, setLoadedAt] = useState(0)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [formMode, setFormMode] = useState<FormMode>({ kind: 'closed' })
   const [form, setForm] = useState<FormState>(emptyForm())
   const [submitting, setSubmitting] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<ShopEventWithShop | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<AdminShopEvent | null>(null)
   const [importUrl, setImportUrl] = useState('')
   const [importLoading, setImportLoading] = useState(false)
   const [importSummary, setImportSummary] = useState<ApplyImportResult | null>(null)
   const [importWarning, setImportWarning] = useState<string | null>(null)
-  const [sourceFilter, setSourceFilter] = useState<'all' | 'auto'>('all')
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'auto' | 'pending'>('all')
 
-  const loadEvents = useCallback(() => {
-    setLoading(true)
+  const applyEvents = useCallback((rows: AdminShopEvent[]) => {
+    setEvents(rows)
+    setLoadedAt(Date.now())
     setError(null)
-    getAdminEvents()
-      .then(setEvents)
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : 'Failed to load events')
-      })
-      .finally(() => setLoading(false))
   }, [])
+
+  async function loadEvents() {
+    try {
+      applyEvents(await getAdminEvents())
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load events')
+    }
+  }
 
   useEffect(() => {
     if (!authorized) return
-    loadEvents()
-  }, [authorized, loadEvents])
+    let cancelled = false
+    getAdminEvents()
+      .then((rows) => {
+        if (!cancelled) applyEvents(rows)
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load events')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [authorized, applyEvents])
+
+  const editId = searchParams.get('edit')
+  if (editId && editId !== openedEditId) {
+    const editTarget = events.find((event) => event.id === editId)
+    if (editTarget) {
+      setOpenedEditId(editId)
+      setForm(formFromEvent(editTarget))
+      setFormMode({ kind: 'edit', eventId: editTarget.id })
+    }
+  }
 
   const filteredEvents = useMemo(() => {
     if (sourceFilter === 'auto') {
       return events.filter((event) => event.source === 'auto')
     }
+    if (sourceFilter === 'pending') {
+      return events.filter((event) => event.status === 'pending')
+    }
     return events
   }, [events, sourceFilter])
 
   const { upcoming, past } = useMemo(() => {
-    const now = Date.now()
-    const up: ShopEventWithShop[] = []
-    const old: ShopEventWithShop[] = []
+    const now = loadedAt
+    const up: AdminShopEvent[] = []
+    const old: AdminShopEvent[] = []
     for (const event of filteredEvents) {
       const end = event.ends_at
         ? new Date(event.ends_at).getTime()
@@ -210,7 +259,7 @@ export function AdminEventsPage() {
     up.sort((a, b) => a.starts_at.localeCompare(b.starts_at))
     old.sort((a, b) => b.starts_at.localeCompare(a.starts_at))
     return { upcoming: up, past: old }
-  }, [filteredEvents])
+  }, [filteredEvents, loadedAt])
 
   function openCreate() {
     setForm(emptyForm())
@@ -221,7 +270,7 @@ export function AdminEventsPage() {
     setImportWarning(null)
   }
 
-  function openEdit(event: ShopEventWithShop) {
+  function openEdit(event: AdminShopEvent) {
     setForm(formFromEvent(event))
     setFormMode({ kind: 'edit', eventId: event.id })
     setActionError(null)
@@ -230,8 +279,8 @@ export function AdminEventsPage() {
     setImportWarning(null)
   }
 
-  function openDuplicate(event: ShopEventWithShop) {
-    setForm(formFromEvent(event, true))
+  function openDuplicate(event: AdminShopEvent) {
+    setForm({ ...formFromEvent(event, true), venueName: null, status: 'published' })
     setFormMode({ kind: 'duplicate', source: event })
     setActionError(null)
     setImportUrl('')
@@ -291,6 +340,7 @@ export function AdminEventsPage() {
     setActionError(null)
 
     try {
+      if (formMode.kind !== 'edit' && !form.shop) throw new Error('Choose a place')
       const input = buildInput(form)
       if (formMode.kind === 'edit') {
         const existing = events.find((event) => event.id === formMode.eventId)
@@ -312,7 +362,7 @@ export function AdminEventsPage() {
     }
   }
 
-  async function handleToggleStatus(event: ShopEventWithShop) {
+  async function handleToggleStatus(event: AdminShopEvent) {
     if (event.status === 'hidden') return
     setActionError(null)
     try {
@@ -320,13 +370,23 @@ export function AdminEventsPage() {
         event.id,
         event.status === 'published' ? 'cancelled' : 'published',
       )
+      void loadEvents()
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to update status')
+    }
+  }
+
+  async function handleApprove(event: AdminShopEvent) {
+    setActionError(null)
+    try {
+      await setShopEventStatus(event.id, 'published')
       loadEvents()
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to update status')
     }
   }
 
-  async function handleHide(event: ShopEventWithShop) {
+  async function handleHide(event: AdminShopEvent) {
     setActionError(null)
     try {
       await hideShopEvent(event.id)
@@ -336,7 +396,7 @@ export function AdminEventsPage() {
     }
   }
 
-  async function handleUnhide(event: ShopEventWithShop) {
+  async function handleUnhide(event: AdminShopEvent) {
     setActionError(null)
     try {
       await unhideShopEvent(event.id)
@@ -387,7 +447,7 @@ export function AdminEventsPage() {
         </button>
       </div>
       <p>
-        <Link to="/admin/event-sources">Event sources</Link>
+        <Link to="/admin/sources">Sources</Link> · <Link to="/admin/review">Review queue</Link>
       </p>
 
       {loading ? <LiveStatus message="Loading events…" /> : null}
@@ -399,12 +459,14 @@ export function AdminEventsPage() {
           <span>Show</span>
           <select
             value={sourceFilter}
-            onChange={(event) =>
-              setSourceFilter(event.target.value === 'auto' ? 'auto' : 'all')
-            }
+            onChange={(event) => {
+              const value = event.target.value
+              setSourceFilter(value === 'auto' || value === 'pending' ? value : 'all')
+            }}
           >
             <option value="all">All events</option>
             <option value="auto">Auto-synced only</option>
+            <option value="pending">Waiting for review</option>
           </select>
         </label>
       </div>
@@ -468,6 +530,11 @@ export function AdminEventsPage() {
 
           <label className="field">
             <span>Place</span>
+            {!form.shop && form.venueName ? (
+              <span className="form-help">
+                Venue from the source: {form.venueName}. Pick a place to attach it, or leave it as is.
+              </span>
+            ) : null}
             <ShopPicker
             selectedShop={form.shop}
             onSelect={(shop) => {
@@ -490,7 +557,7 @@ export function AdminEventsPage() {
               required
             />
             <span className="form-help">
-              Skip labels like &ldquo;Author event&rdquo; — the type is shown separately.
+              Skip labels like &ldquo;Live music&rdquo; — the type is shown separately.
             </span>
           </label>
 
@@ -515,7 +582,7 @@ export function AdminEventsPage() {
             <input
               value={form.peopleText}
               onChange={(event) => setForm({ ...form, peopleText: event.target.value })}
-              placeholder="Author name, host, etc."
+              placeholder="Performer, host, etc."
             />
           </label>
 
@@ -608,7 +675,9 @@ export function AdminEventsPage() {
               }
             >
               <option value="published">Published</option>
+              <option value="pending">Waiting for review</option>
               <option value="cancelled">Cancelled</option>
+              {form.status === 'hidden' ? <option value="hidden">Hidden</option> : null}
             </select>
           </label>
 
@@ -634,6 +703,7 @@ export function AdminEventsPage() {
         onEdit={openEdit}
         onDuplicate={openDuplicate}
         onToggleStatus={handleToggleStatus}
+        onApprove={handleApprove}
         onHide={handleHide}
         onUnhide={handleUnhide}
         onDelete={setDeleteTarget}
@@ -644,6 +714,7 @@ export function AdminEventsPage() {
         onEdit={openEdit}
         onDuplicate={openDuplicate}
         onToggleStatus={handleToggleStatus}
+        onApprove={handleApprove}
         onHide={handleHide}
         onUnhide={handleUnhide}
         onDelete={setDeleteTarget}
@@ -674,13 +745,14 @@ export function AdminEventsPage() {
 
 type AdminEventsTableProps = {
   title: string
-  events: ShopEventWithShop[]
-  onEdit: (event: ShopEventWithShop) => void
-  onDuplicate: (event: ShopEventWithShop) => void
-  onToggleStatus: (event: ShopEventWithShop) => void
-  onHide: (event: ShopEventWithShop) => void
-  onUnhide: (event: ShopEventWithShop) => void
-  onDelete: (event: ShopEventWithShop) => void
+  events: AdminShopEvent[]
+  onEdit: (event: AdminShopEvent) => void
+  onDuplicate: (event: AdminShopEvent) => void
+  onToggleStatus: (event: AdminShopEvent) => void
+  onApprove: (event: AdminShopEvent) => void
+  onHide: (event: AdminShopEvent) => void
+  onUnhide: (event: AdminShopEvent) => void
+  onDelete: (event: AdminShopEvent) => void
 }
 
 function AdminEventsTable({
@@ -689,6 +761,7 @@ function AdminEventsTable({
   onEdit,
   onDuplicate,
   onToggleStatus,
+  onApprove,
   onHide,
   onUnhide,
   onDelete,
@@ -722,8 +795,8 @@ function AdminEventsTable({
                     <span className="admin-event-auto-badge">Auto</span>
                   ) : null}
                 </td>
-                <td>{event.shop.name}</td>
-                <td>{event.status}</td>
+                <td>{eventPlaceLabel(event)}</td>
+                <td>{STATUS_LABELS[event.status] ?? event.status}</td>
                 <td className="admin-events-actions actions-cell">
                   <button type="button" className="text-button" onClick={() => onEdit(event)}>
                     Edit
@@ -735,6 +808,15 @@ function AdminEventsTable({
                     <button type="button" className="text-button" onClick={() => onUnhide(event)}>
                       Unhide
                     </button>
+                  ) : event.status === 'pending' ? (
+                    <>
+                      <button type="button" className="text-button" onClick={() => onApprove(event)}>
+                        Approve
+                      </button>
+                      <button type="button" className="text-button" onClick={() => onHide(event)}>
+                        Hide
+                      </button>
+                    </>
                   ) : (
                     <>
                       <button type="button" className="text-button" onClick={() => onHide(event)}>

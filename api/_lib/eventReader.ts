@@ -1,29 +1,31 @@
 import dns from 'node:dns/promises'
+import { fromZonedTime } from 'date-fns-tz'
 import ipaddr from 'ipaddr.js'
 import ical from 'node-ical'
 import { parse as parseHtml } from 'node-html-parser'
 import {
+  isSquarespaceHtml,
+  isTribeEventsApiUrl,
+  isTribeEventsCalendarHtml,
+  parseSquarespaceEvents,
+  parseTribeEventsPage,
+  squarespaceJsonUrl,
+  tribeEventsApiUrl,
+  wordpressApiRoot,
+} from './calendarFormats.js'
+import {
   formatNumericPriceText,
-  sanitizeAutoEventPerformers,
   stripImportedEventTitle,
+  textClearlySaysFree,
 } from './eventNormalize.js'
-import { isBookmanagerSiteHtml, readBookmanagerEvents } from './bookmanager.js'
 import { classifyNetworkError, httpFailureReason } from './fetchErrors.js'
 import { fetchWithHostPolicies } from './hostFetch.js'
-import {
-  dedupeParsedEvents,
-  extractIndieCommerceDetailUrls,
-  extractIndieCommerceNextListUrl,
-  isIndieCommerceEventList,
-  parseIndieCommerceDetailPerformers,
-  parseIndieCommerceListEvents,
-} from './indieCommerce.js'
 
-export const MAX_REQUESTS_PER_SOURCE = 21
-/** Detail-page fetches per source read (new events + refetch when list data has no performers). */
-export const MAX_NEW_DETAIL_PAGES_PER_RUN = 10
-/** Nightly sync: detail fetches for new (not yet in DB) events only. */
-export const MAX_SYNC_NEW_EVENT_DETAIL_FETCHES = 15
+export const MAX_REQUESTS_PER_SOURCE = 25
+/** Pages of The Events Calendar REST results to follow (50 events each). */
+export const MAX_TRIBE_PAGES = 12
+/** How far ahead calendar APIs are queried. */
+export const EVENT_WINDOW_DAYS = 90
 
 export const USER_AGENT = 'Mozilla/5.0 (compatible; arounddBot/1.0)'
 export const MAX_URL_LENGTH = 500
@@ -41,11 +43,17 @@ export type ParsedEventFact = {
     street?: string
     city?: string
     region?: string
+    /** Full one-line address when the source gives it as free text (e.g. .ics LOCATION). */
+    address?: string
   }
   isFree: boolean
   priceText: string | null
   performers: string[]
   eventUrl: string | null
+  /** Plain-text description, used for classification only (never stored verbatim). */
+  description?: string | null
+  /** Stable id from the source (ics UID + start, tribe id); otherwise derived from the URL. */
+  externalId?: string
 }
 
 export type ReadEventsErrorCode =
@@ -361,10 +369,34 @@ function isCancelledStatus(eventStatus: string | undefined): boolean {
   return (eventStatus ?? '').toLowerCase().includes('cancelled')
 }
 
-function mapJsonLdEvent(event: JsonObject, pageUrl: string): ParsedEventFact | null {
+/**
+ * JSON-LD dates without an offset ("2026-12-20T19:00") are local to the venue.
+ * Convert those to UTC so Postgres doesn't read them as UTC.
+ */
+export function normalizeEventDate(value: string, timezone: string): string {
+  const trimmed = value.trim()
+  if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(trimmed)) return trimmed
+  const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2})?))?$/)
+  if (!match) return trimmed
+  const time = match[2] ?? '00:00'
+  const utc = fromZonedTime(`${match[1]}T${time.length === 5 ? `${time}:00` : time}`, timezone)
+  return Number.isNaN(utc.getTime()) ? trimmed : utc.toISOString()
+}
+
+function readDescriptionText(value: unknown): string | undefined {
+  const raw = readString(value)
+  if (!raw) return undefined
+  const text = parseHtml(raw).text.replace(/\s+/g, ' ').trim()
+  return text ? text.slice(0, 2000) : undefined
+}
+
+function mapJsonLdEvent(event: JsonObject, pageUrl: string, timezone: string): ParsedEventFact | null {
   const title = readString(event.name)
-  const startDate = readString(event.startDate)
-  if (!title || !startDate) return null
+  const startRaw = readString(event.startDate)
+  if (!title || !startRaw) return null
+  const startDate = normalizeEventDate(startRaw, timezone)
+  const endRaw = readString(event.endDate)
+  const description = readDescriptionText(event.description)
 
   const offers = readOffers(event)
   const offer = offers[0]
@@ -372,7 +404,8 @@ function mapJsonLdEvent(event: JsonObject, pageUrl: string): ParsedEventFact | n
   const isFree =
     event.isAccessibleForFree === true ||
     event.isAccessibleForFree === 'true' ||
-    (priceRaw != null && Number.parseFloat(priceRaw) === 0)
+    (priceRaw != null && Number.parseFloat(priceRaw) === 0) ||
+    (priceRaw == null && textClearlySaysFree(title, description))
 
   const locationRaw = event.location
   let location: ParsedEventFact['location']
@@ -390,13 +423,14 @@ function mapJsonLdEvent(event: JsonObject, pageUrl: string): ParsedEventFact | n
   return {
     title: stripImportedEventTitle(title),
     startDate,
-    endDate: readString(event.endDate),
+    endDate: endRaw ? normalizeEventDate(endRaw, timezone) : undefined,
     cancelled: isCancelledStatus(readString(event.eventStatus)),
     location,
     isFree,
     priceText: isFree ? null : priceRaw,
     performers: readPerformers(event),
     eventUrl: readString(event.url) ?? pageUrl,
+    description: description ?? null,
   }
 }
 
@@ -424,18 +458,24 @@ function extractEventObjects(objects: JsonObject[]): JsonObject[] {
   return events
 }
 
-export function parseEventsFromHtml(html: string, pageUrl: string): ParsedEventFact[] {
-  const facts = parseJsonLdEvents(html, pageUrl)
-  const indiePerformers = parseIndieCommerceDetailPerformers(html)
-  if (indiePerformers.length === 0) return facts
-  if (facts[0]) {
-    facts[0].performers = [...new Set([...facts[0].performers, ...indiePerformers])]
-    return facts
-  }
-  return facts
+export function parseEventsFromHtml(
+  html: string,
+  pageUrl: string,
+  timezone = 'America/New_York',
+): ParsedEventFact[] {
+  return parseJsonLdEvents(html, pageUrl, timezone)
 }
 
-function parseJsonLdEvents(html: string, pageUrl: string): ParsedEventFact[] {
+export function dedupeParsedEvents(events: ParsedEventFact[]): ParsedEventFact[] {
+  const map = new Map<string, ParsedEventFact>()
+  for (const event of events) {
+    const key = event.eventUrl ?? `${event.title}|${event.startDate}`
+    if (!map.has(key)) map.set(key, event)
+  }
+  return [...map.values()]
+}
+
+function parseJsonLdEvents(html: string, pageUrl: string, timezone: string): ParsedEventFact[] {
   const root = parseHtml(html)
   const scripts = root.querySelectorAll('script[type="application/ld+json"]')
   const objects: JsonObject[] = []
@@ -453,7 +493,7 @@ function parseJsonLdEvents(html: string, pageUrl: string): ParsedEventFact[] {
   const eventObjects = extractEventObjects(objects)
   const facts: ParsedEventFact[] = []
   for (const obj of eventObjects) {
-    const mapped = mapJsonLdEvent(obj, pageUrl)
+    const mapped = mapJsonLdEvent(obj, pageUrl, timezone)
     if (mapped) facts.push(mapped)
   }
   return facts
@@ -504,34 +544,81 @@ function icalDateToIso(value: unknown): string | undefined {
   return undefined
 }
 
-function parseIcsEvents(text: string): ParsedEventFact[] {
+function icalText(value: unknown): string {
+  if (typeof value === 'string') return value.trim()
+  if (value && typeof value === 'object' && 'val' in value) {
+    return String((value as { val: unknown }).val ?? '').trim()
+  }
+  return ''
+}
+
+/** Split a free-text LOCATION like "Venue, 123 Main St, Savannah, GA 31401". */
+export function parseLocationText(text: string): ParsedEventFact['location'] | undefined {
+  const value = text.replace(/\s+/g, ' ').trim()
+  if (!value) return undefined
+  const parts = value.split(/\s*,\s*/).filter(Boolean)
+  const streetIdx = parts.findIndex((part) => /^\d+[a-z]?\s+\S/i.test(part))
+  const name = streetIdx === 0 ? undefined : parts[0]
+  const street = streetIdx >= 0 ? parts[streetIdx] : undefined
+  const afterStreet = streetIdx >= 0 ? parts.slice(streetIdx + 1) : []
+  const stateZip = afterStreet.findIndex((part) => /^[A-Z]{2}(?:\s+\d{5}(?:-\d{4})?)?$/.test(part))
+  const city = stateZip > 0 ? afterStreet[stateZip - 1] : afterStreet[0]
+  const region = stateZip >= 0 ? afterStreet[stateZip]?.slice(0, 2) : undefined
+  return {
+    name,
+    street,
+    city: city && !/^\d/.test(city) && !/^(?:usa|united states)$/i.test(city) ? city : undefined,
+    region,
+    address: streetIdx >= 0 ? parts.slice(streetIdx).join(', ') : undefined,
+  }
+}
+
+type IcsOccurrence = { start: unknown; end: unknown; event: Record<string, unknown> }
+
+function icsOccurrences(entry: Parameters<typeof ical.expandRecurringEvent>[0]): IcsOccurrence[] {
+  if (!entry.rrule) return [{ start: entry.start, end: entry.end, event: entry }]
+  const from = new Date(Date.now() - 24 * 60 * 60 * 1000)
+  const to = new Date(Date.now() + EVENT_WINDOW_DAYS * 24 * 60 * 60 * 1000)
+  try {
+    return ical
+      .expandRecurringEvent(entry, { from, to })
+      .slice(0, 60)
+      .map((instance) => ({ start: instance.start, end: instance.end, event: instance.event }))
+  } catch {
+    return [{ start: entry.start, end: entry.end, event: entry }]
+  }
+}
+
+export function parseIcsEvents(text: string): ParsedEventFact[] {
   const parsed = ical.sync.parseICS(text)
   const facts: ParsedEventFact[] = []
 
   for (const key of Object.keys(parsed)) {
     const entry = parsed[key]
     if (!entry || entry.type !== 'VEVENT') continue
-    const summary = entry.summary
-    const title =
-      typeof summary === 'string'
-        ? summary.trim()
-        : summary && typeof summary === 'object' && 'val' in summary
-          ? String((summary as { val: string }).val).trim()
-          : ''
-    const startDate = icalDateToIso(entry.start)
-    if (!title || !startDate) continue
-    const endDate = icalDateToIso(entry.end)
-    const cancelled = (entry.status ?? '').toUpperCase() === 'CANCELLED'
-    facts.push({
-      title: stripImportedEventTitle(title),
-      startDate,
-      endDate,
-      cancelled,
-      isFree: true,
-      priceText: null,
-      performers: [],
-      eventUrl: readString(entry.url) ?? null,
-    })
+
+    for (const occurrence of icsOccurrences(entry)) {
+      const source = occurrence.event
+      const title = icalText(source.summary)
+      const startDate = icalDateToIso(occurrence.start)
+      if (!title || !startDate) continue
+      const description = icalText(source.description).replace(/\s+/g, ' ').slice(0, 2000)
+      const isFree = textClearlySaysFree(title, description)
+      const uid = typeof entry.uid === 'string' && entry.uid.trim() ? entry.uid.trim() : null
+      facts.push({
+        title: stripImportedEventTitle(title),
+        startDate,
+        endDate: icalDateToIso(occurrence.end),
+        cancelled: String(source.status ?? '').toUpperCase() === 'CANCELLED',
+        location: parseLocationText(icalText(source.location)),
+        isFree,
+        priceText: null,
+        performers: [],
+        eventUrl: readString(source.url) ?? null,
+        description: description || null,
+        externalId: uid ? `ics:${uid}|${startDate}`.slice(0, 300) : undefined,
+      })
+    }
   }
 
   return facts
@@ -549,17 +636,15 @@ function isCalendarContent(contentType: string): boolean {
   )
 }
 
+function isJsonContent(contentType: string): boolean {
+  return contentType.includes('application/json') || contentType.includes('+json')
+}
+
 export type ReadEventsOptions = {
   robots?: RobotsCache
   checkRobots?: boolean
-  shopTimezone?: string
-  /** Stored external_id values for this shop — skips detail fetches for known IndieCommerce links */
-  knownExternalIds?: Set<string>
-  /**
-   * Nightly sync: skip detail fetches for events already in DB (names go through people refill).
-   * Still fetches detail pages for new events when the list row is not enough (e.g. IndieCommerce pricing).
-   */
-  listOnly?: boolean
+  /** IANA zone used for source dates that carry no offset. */
+  timezone?: string
   /** @internal shared fetch budget for fan-out reads */
   _session?: ReadSession
 }
@@ -567,27 +652,20 @@ export type ReadEventsOptions = {
 type ReadSession = {
   robots: RobotsCache
   checkRobots: boolean
-  shopTimezone: string
-  knownExternalIds: Set<string>
-  listOnly: boolean
+  timezone: string
   requestsUsed: number
   detailFetchWarnings: number
 }
 
 const HTML_ACCEPT = 'text/html,application/xhtml+xml,text/calendar,text/plain'
-
-function normalizeStoredExternalId(value: string): string {
-  return value.trim().slice(0, 300)
-}
+const JSON_ACCEPT = 'application/json'
 
 function createReadSession(options: ReadEventsOptions): ReadSession {
   return (
     options._session ?? {
       robots: options.robots ?? new RobotsCache(),
       checkRobots: options.checkRobots !== false,
-      shopTimezone: options.shopTimezone ?? 'America/New_York',
-      knownExternalIds: options.knownExternalIds ?? new Set<string>(),
-      listOnly: options.listOnly === true,
+      timezone: options.timezone ?? 'America/New_York',
       requestsUsed: 0,
       detailFetchWarnings: 0,
     }
@@ -609,85 +687,38 @@ async function fetchProtectedPage(
   return fetchUrlContent(url, accept)
 }
 
-async function readIndieCommerceFromListPages(
-  session: ReadSession,
-  initialHtml: string,
-  initialFinalUrl: string,
-): Promise<ParsedEventFact[]> {
-  const listPages: Array<{ html: string; baseUrl: string }> = [
-    { html: initialHtml, baseUrl: initialFinalUrl },
-  ]
+/** Follow The Events Calendar REST pagination for the next EVENT_WINDOW_DAYS. */
+async function readTribeEvents(session: ReadSession, firstUrl: string): Promise<ParsedEventFact[]> {
+  const events: ParsedEventFact[] = []
+  const origin = new URL(firstUrl).origin
+  let nextUrl: string | null = firstUrl
 
-  const nextListUrl = extractIndieCommerceNextListUrl(initialHtml, initialFinalUrl)
-  if (nextListUrl) {
-    try {
-      const nextUrl = validatePublicUrl(nextListUrl)
-      const nextPage = await fetchProtectedPage(session, nextUrl, HTML_ACCEPT)
-      if (isHtmlContent(nextPage.contentType)) {
-        listPages.push({ html: nextPage.body, baseUrl: nextPage.finalUrl })
-      }
-    } catch {
-      // optional next month page
-    }
-  }
-
-  const fromList: ParsedEventFact[] = []
-  for (const page of listPages) {
-    fromList.push(...parseIndieCommerceListEvents(page.html, page.baseUrl, session.shopTimezone))
-  }
-  const byUrl = new Map<string, ParsedEventFact>()
-  for (const fact of fromList) {
-    if (!fact.eventUrl) continue
-    const key = normalizeStoredExternalId(fact.eventUrl)
-    if (!byUrl.has(key)) byUrl.set(key, fact)
-  }
-
-  const detailCandidates: Array<{ link: string; priority: number }> = []
-  for (const page of listPages) {
-    for (const link of extractIndieCommerceDetailUrls(page.html, page.baseUrl)) {
-      const key = normalizeStoredExternalId(link)
-      const listFact = byUrl.get(key)
-      const isKnown = session.knownExternalIds.has(key)
-      if (session.listOnly) {
-        if (isKnown) continue
-        if (detailCandidates.some((entry) => entry.link === link)) continue
-        detailCandidates.push({ link, priority: 0 })
-        continue
-      }
-      const listEmpty =
-        !listFact || sanitizeAutoEventPerformers(listFact.performers, '').length === 0
-      if (isKnown && !listEmpty) continue
-      if (detailCandidates.some((entry) => entry.link === link)) continue
-      detailCandidates.push({ link, priority: isKnown ? 1 : 0 })
-    }
-  }
-
-  const maxDetailFetches = session.listOnly
-    ? MAX_SYNC_NEW_EVENT_DETAIL_FETCHES
-    : MAX_NEW_DETAIL_PAGES_PER_RUN
-  detailCandidates.sort((a, b) => a.priority - b.priority)
-  const detailUrlsToFetch = detailCandidates.slice(0, maxDetailFetches).map((entry) => entry.link)
-
-  for (const link of detailUrlsToFetch) {
+  for (let page = 0; nextUrl && page < MAX_TRIBE_PAGES; page += 1) {
     if (session.requestsUsed >= MAX_REQUESTS_PER_SOURCE) break
+    const pageUrl = validatePublicUrl(nextUrl)
+    if (pageUrl.origin !== origin) break
+    let fetched: { body: string; contentType: string }
     try {
-      const detailUrl = validatePublicUrl(link)
-      const detailPage = await fetchProtectedPage(session, detailUrl, HTML_ACCEPT)
-      if (!isHtmlContent(detailPage.contentType)) continue
-      const fromDetail = parseJsonLdEvents(detailPage.body, detailPage.finalUrl)
-      const mapped = fromDetail[0]
-      if (!mapped?.eventUrl) continue
-      byUrl.set(normalizeStoredExternalId(mapped.eventUrl), mapped)
-    } catch {
+      fetched = await fetchProtectedPage(session, pageUrl, JSON_ACCEPT)
+    } catch (err) {
+      if (page === 0) throw err
       session.detailFetchWarnings += 1
+      break
     }
+    if (!isJsonContent(fetched.contentType)) break
+    const parsed = parseTribeEventsPage(fetched.body)
+    events.push(...parsed.events)
+    nextUrl = parsed.nextUrl
   }
 
-  if (byUrl.size > 0) {
-    return dedupeParsedEvents([...byUrl.values()])
-  }
+  return dedupeParsedEvents(events)
+}
 
-  return dedupeParsedEvents(fromList)
+async function readSquarespaceEvents(session: ReadSession, pageUrl: string): Promise<ParsedEventFact[]> {
+  const jsonUrl = validatePublicUrl(squarespaceJsonUrl(pageUrl))
+  const fetched = await fetchProtectedPage(session, jsonUrl, JSON_ACCEPT)
+  if (!isJsonContent(fetched.contentType)) return []
+  return dedupeParsedEvents(parseSquarespaceEvents(fetched.body, fetched.finalUrl))
 }
 
 export async function readEventsFromUrl(
@@ -696,6 +727,11 @@ export async function readEventsFromUrl(
 ): Promise<{ events: ParsedEventFact[]; finalUrl: string; ogTitle?: string; detailFetchWarnings: number }> {
   const session = createReadSession(options)
   const startUrl = validatePublicUrl(rawUrl)
+
+  if (isTribeEventsApiUrl(startUrl.toString())) {
+    const events = await readTribeEvents(session, startUrl.toString())
+    return { events, finalUrl: startUrl.toString(), detailFetchWarnings: session.detailFetchWarnings }
+  }
 
   const { body, contentType, finalUrl } = await fetchProtectedPage(session, startUrl, HTML_ACCEPT)
 
@@ -707,29 +743,25 @@ export async function readEventsFromUrl(
     throw new Error('not_html')
   }
 
-  let events = parseJsonLdEvents(body, finalUrl)
+  let events = parseJsonLdEvents(body, finalUrl, session.timezone)
 
-  if (events.length === 0 && isIndieCommerceEventList(body)) {
-    events = await readIndieCommerceFromListPages(session, body, finalUrl)
+  // JSON-LD on a Tribe list page only covers the first page; the REST API covers the full window.
+  if (isTribeEventsCalendarHtml(body)) {
+    try {
+      const apiUrl = tribeEventsApiUrl(wordpressApiRoot(body, finalUrl), EVENT_WINDOW_DAYS)
+      const fromApi = await readTribeEvents(session, apiUrl)
+      if (fromApi.length > 0) events = fromApi
+    } catch {
+      session.detailFetchWarnings += 1
+    }
   }
 
-  if (events.length === 0 && isBookmanagerSiteHtml(body)) {
+  if (events.length === 0 && isSquarespaceHtml(body)) {
     try {
-      await session.robots.assertAllowed(new URL('https://api.bookmanager.com/customer/'))
+      events = await readSquarespaceEvents(session, finalUrl)
     } catch {
-      throw new Error('robots_disallowed')
+      session.detailFetchWarnings += 1
     }
-    events = await readBookmanagerEvents(body, finalUrl, session.shopTimezone, session.knownExternalIds, {
-      canFetch: () => session.requestsUsed < MAX_REQUESTS_PER_SOURCE,
-      markFetch: () => {
-        session.requestsUsed += 1
-      },
-      listOnly: session.listOnly,
-      maxNewDetails: session.listOnly ? MAX_SYNC_NEW_EVENT_DETAIL_FETCHES : MAX_NEW_DETAIL_PAGES_PER_RUN,
-      onDetailFetchFailed: () => {
-        session.detailFetchWarnings += 1
-      },
-    })
   }
 
   if (events.length === 0 && isEventbriteOrganizerUrl(finalUrl)) {
@@ -737,8 +769,7 @@ export async function readEventsFromUrl(
     const childOptions: ReadEventsOptions = {
       robots: session.robots,
       checkRobots: false,
-      shopTimezone: session.shopTimezone,
-      knownExternalIds: session.knownExternalIds,
+      timezone: session.timezone,
       _session: session,
     }
     for (const link of childLinks) {

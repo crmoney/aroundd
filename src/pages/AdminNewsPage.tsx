@@ -16,7 +16,7 @@ import {
   setNewsStatus,
   type NewsCategory,
   type NewsItem,
-  type PublishStatus,
+  type NewsStatus,
 } from '../lib/hubContent'
 import { listTowns, type Town } from '../lib/towns'
 
@@ -30,7 +30,13 @@ type FormState = {
   source_url: string
   published_on: string
   expires_on: string
-  status: PublishStatus
+  status: NewsStatus
+}
+
+const STATUS_LABELS: Record<NewsStatus, string> = {
+  published: 'Published',
+  pending: 'Waiting for review',
+  hidden: 'Hidden',
 }
 
 function today(): string {
@@ -96,8 +102,11 @@ function NewsAdmin() {
         if (cancelled) return
         setTowns(townRows)
         setRows(newsRows)
+        const editId = searchParams.get('edit')
+        const editing = editId ? newsRows.find((row) => row.id === editId) : null
         const preset = searchParams.get('town')
-        if (preset) setForm(emptyForm(preset))
+        if (editing) setForm(formFromNews(editing))
+        else if (preset) setForm(emptyForm(preset))
       })
       .catch((err) => {
         if (!cancelled) setError(recordErrorMessage(err, 'Failed to load news'))
@@ -146,9 +155,9 @@ function NewsAdmin() {
     }
   }
 
-  async function handleHide(row: NewsItem) {
+  async function handleStatus(row: NewsItem, status: NewsStatus) {
     try {
-      await setNewsStatus(row.id, row.status === 'hidden' ? 'published' : 'hidden')
+      await setNewsStatus(row.id, status)
       await reload()
     } catch (err) {
       setError(recordErrorMessage(err, 'Failed to update status'))
@@ -242,6 +251,19 @@ function NewsAdmin() {
             />
             <span className="form-help">Optional. Hidden from the town page after this date.</span>
           </label>
+          <label className="field">
+            <span>Status</span>
+            <select
+              value={form.status}
+              onChange={(event) => setForm({ ...form, status: event.target.value as NewsStatus })}
+            >
+              {(Object.keys(STATUS_LABELS) as NewsStatus[]).map((status) => (
+                <option key={status} value={status}>
+                  {STATUS_LABELS[status]}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="form-actions">
             <button type="submit" className="button" disabled={saving}>
               {saving ? 'Saving…' : 'Save'}
@@ -258,15 +280,22 @@ function NewsAdmin() {
             <h2>{row.title}</h2>
             <p className="hub-meta">
               {row.town} · {formatPublishedDate(row.published_on)}
-              {row.status === 'hidden' ? ' · Hidden' : ''}
+              {row.status !== 'published' ? ` · ${STATUS_LABELS[row.status]}` : ''}
             </p>
             <p className="form-actions">
               <button type="button" className="text-button" onClick={() => setForm(formFromNews(row))}>
                 Edit
               </button>
-              <button type="button" className="text-button" onClick={() => handleHide(row)}>
-                {row.status === 'hidden' ? 'Publish' : 'Hide'}
-              </button>
+              {row.status !== 'published' ? (
+                <button type="button" className="text-button" onClick={() => handleStatus(row, 'published')}>
+                  {row.status === 'pending' ? 'Approve' : 'Publish'}
+                </button>
+              ) : null}
+              {row.status !== 'hidden' ? (
+                <button type="button" className="text-button" onClick={() => handleStatus(row, 'hidden')}>
+                  Hide
+                </button>
+              ) : null}
             </p>
           </li>
         ))}

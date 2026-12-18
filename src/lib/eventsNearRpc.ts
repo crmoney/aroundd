@@ -50,6 +50,10 @@ function mapRpcRow(raw: Record<string, unknown>): ShopEventWithShop | null {
   return {
     id: String(raw.id),
     shop_id: String(raw.shop_id),
+    town: raw.town != null ? String(raw.town) : null,
+    venue_name: null,
+    venue_address: null,
+    source_id: null,
     title: String(raw.title),
     event_type: raw.event_type as ShopEventType,
     people: Array.isArray(raw.people) ? (raw.people as string[]) : [],

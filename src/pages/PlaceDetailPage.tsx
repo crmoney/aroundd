@@ -58,19 +58,19 @@ export function PlaceDetailPage() {
   const { placeId } = useParams<{ placeId: string }>()
   const [place, setPlace] = useState<Shop | null>(null)
   const [events, setEvents] = useState<ShopEventWithShop[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loadedId, setLoadedId] = useState<string | null>(null)
+  const loading = loadedId !== placeId
   const [error, setError] = useState<string | null>(null)
   const [town, setTown] = useState<Town | null>(null)
 
   useEffect(() => {
     if (!placeId) return
     let cancelled = false
-    setLoading(true)
-    setError(null)
 
     getShopById(placeId)
       .then((result) => {
         if (cancelled) return
+        setError(null)
         if (!result || result.is_archived) {
           setPlace(null)
           setError('Place not found')
@@ -84,7 +84,7 @@ export function PlaceDetailPage() {
         }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) setLoadedId(placeId)
       })
 
     return () => {

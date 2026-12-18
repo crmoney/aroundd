@@ -14,9 +14,11 @@ export function Navigation() {
   const isAdmin = isAdminEmail(user?.email)
   const { towns } = useLiveTowns()
 
-  useEffect(() => {
+  const [menuPath, setMenuPath] = useState(pathname)
+  if (menuPath !== pathname) {
+    setMenuPath(pathname)
     setMenuOpen(false)
-  }, [pathname])
+  }
 
   useEffect(() => {
     if (!menuOpen) return

@@ -26,11 +26,7 @@ export function ShopSearchStep({
   const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!query.trim()) {
-      setSuggestions([])
-      setOpen(false)
-      return
-    }
+    if (!query.trim()) return
 
     const timer = window.setTimeout(async () => {
       setLoading(true)
@@ -83,7 +79,13 @@ export function ShopSearchStep({
             value={query}
             placeholder="Start typing a name or address…"
             autoComplete="off"
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              if (!event.target.value.trim()) {
+                setSuggestions([])
+                setOpen(false)
+              }
+            }}
             onFocus={() => {
               if (suggestions.length > 0) setOpen(true)
             }}

@@ -12,7 +12,7 @@ const { readEventsFromUrl, RobotsCache } = await import('../api/_lib/eventReader
 
 const { events, finalUrl } = await readEventsFromUrl(url, {
   checkRobots: false,
-  shopTimezone: 'America/New_York',
+  timezone: 'America/New_York',
   robots: new RobotsCache(),
 })
 

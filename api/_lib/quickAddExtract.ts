@@ -1,5 +1,6 @@
 import { fromZonedTime } from 'date-fns-tz'
 import { parse as parseHtml } from 'node-html-parser'
+import { anthropicModelName } from './anthropic.js'
 import { classifyNetworkError } from './fetchErrors.js'
 import { fetchUrlContent, RobotsCache, validatePublicUrl } from './eventReader.js'
 
@@ -127,10 +128,7 @@ function cleanLabel(value: string, max: number): string {
   return value.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
 }
 
-function modelName(): string {
-  const raw = process.env.ANTHROPIC_MODEL?.trim() || 'claude-haiku-5-5'
-  return /^[a-zA-Z0-9._:-]{1,80}$/.test(raw) ? raw : 'claude-haiku-5-5'
-}
+const modelName = anthropicModelName
 
 function isSocialHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^www\./, '')

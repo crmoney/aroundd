@@ -1,11 +1,10 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { GoogleAnalytics } from './components/GoogleAnalytics'
 import { ScrollToTop } from './components/ScrollToTop'
 import { AccessibilityPage } from './pages/AccessibilityPage'
 import { AddPlacePage } from './pages/AddPlacePage'
 import { AdminDashboardPage } from './pages/AdminDashboardPage'
-import { AdminEventSourcesPage } from './pages/AdminEventSourcesPage'
 import { AdminEventsPage } from './pages/AdminEventsPage'
 import { AdminGroupsPage } from './pages/AdminGroupsPage'
 import { AdminQuickAddPage } from './pages/AdminQuickAddPage'
@@ -13,6 +12,8 @@ import { AdminGuidesPage } from './pages/AdminGuidesPage'
 import { AdminHappyHoursPage } from './pages/AdminHappyHoursPage'
 import { AdminNewsPage } from './pages/AdminNewsPage'
 import { AdminPlacesPage } from './pages/AdminPlacesPage'
+import { AdminReviewPage } from './pages/AdminReviewPage'
+import { AdminSourcesPage } from './pages/AdminSourcesPage'
 import { EventsAreaPage } from './pages/EventsAreaPage'
 import { EventsPage } from './pages/EventsPage'
 import { EventsSlugRouter } from './pages/EventsSlugRouter'
@@ -48,7 +49,9 @@ function App() {
           <Route path="admin/quick-add" element={<AdminQuickAddPage />} />
           <Route path="admin/places" element={<AdminPlacesPage />} />
           <Route path="admin/events" element={<AdminEventsPage />} />
-          <Route path="admin/event-sources" element={<AdminEventSourcesPage />} />
+          <Route path="admin/sources" element={<AdminSourcesPage />} />
+          <Route path="admin/event-sources" element={<Navigate to="/admin/sources" replace />} />
+          <Route path="admin/review" element={<AdminReviewPage />} />
           <Route path="admin/happy-hours" element={<AdminHappyHoursPage />} />
           <Route path="admin/groups" element={<AdminGroupsPage />} />
           <Route path="admin/news" element={<AdminNewsPage />} />

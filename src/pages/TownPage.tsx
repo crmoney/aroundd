@@ -35,7 +35,8 @@ export function TownPage() {
   const isAdmin = isAdminEmail(user?.email)
   const [town, setTown] = useState<Town | null>(null)
   const [missing, setMissing] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [loadedSlug, setLoadedSlug] = useState<string | null>(null)
+  const loading = loadedSlug !== townSlug
   const [error, setError] = useState<string | null>(null)
   const [events, setEvents] = useState<TownWeekEvent[]>([])
   const [happyHours, setHappyHours] = useState<HappyHour[]>([])
@@ -46,19 +47,16 @@ export function TownPage() {
   useEffect(() => {
     if (!townSlug) return
     let cancelled = false
-    setLoading(true)
-    setError(null)
-    setMissing(false)
+    let townLoaded = false
 
     getTownBySlug(townSlug)
       .then(async (loaded) => {
         if (cancelled) return
-        if (!loaded) {
-          setTown(null)
-          setMissing(true)
-          return
-        }
+        townLoaded = true
+        setError(null)
+        setMissing(!loaded)
         setTown(loaded)
+        if (!loaded) return
         const [weekEvents, hours, people, items, townGuides] = await Promise.all([
           listTownWeekEvents(loaded.slug),
           listHappyHours(loaded.slug),
@@ -74,10 +72,12 @@ export function TownPage() {
         setGuides(townGuides)
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load this town')
+        if (cancelled) return
+        if (!townLoaded) setTown(null)
+        setError(err instanceof Error ? err.message : 'Failed to load this town')
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) setLoadedSlug(townSlug)
       })
 
     return () => {
@@ -142,30 +142,46 @@ export function TownPage() {
         >
           <ul className="card-grid">
             {events.map((event, index) => {
-              const href = event.event_url || `/events/${event.id}`
-              const external = Boolean(event.event_url)
+              const venue = event.shop?.name ?? event.venue_name
+              const neighborhood = event.shop?.neighborhood ?? null
+              const cardContent = (
+                <>
+                  <div className={`event-card-top event-card-top-${index % 4}`}>
+                    <span className="event-card-pill">
+                      {formatEventCardDateTime(event.starts_at, event.timezone)}
+                    </span>
+                  </div>
+                  <div className="event-card-body">
+                    <p className="event-card-type">{eventTypeLabel(event.event_type)}</p>
+                    <h3>{event.title}</h3>
+                    {venue ? (
+                      <p>
+                        {venue}
+                        {neighborhood ? ` · ${neighborhood}` : ''}
+                      </p>
+                    ) : null}
+                    {event.status === 'cancelled' ? (
+                      <span className="tag">Cancelled</span>
+                    ) : event.is_free ? (
+                      <span className="badge">Free</span>
+                    ) : null}
+                  </div>
+                </>
+              )
+              const href = event.event_url || (event.shop ? `/events/${event.id}` : null)
               return (
                 <li key={event.id}>
-                  <a
-                    className="event-card"
-                    href={href}
-                    {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                  >
-                    <div className={`event-card-top event-card-top-${index % 4}`}>
-                      <span className="event-card-pill">
-                        {formatEventCardDateTime(event.starts_at, event.timezone)}
-                      </span>
-                    </div>
-                    <div className="event-card-body">
-                      <p className="event-card-type">{eventTypeLabel(event.event_type)}</p>
-                      <h3>{event.title}</h3>
-                      <p>
-                        {event.shop.name}
-                        {event.shop.neighborhood ? ` · ${event.shop.neighborhood}` : ''}
-                      </p>
-                      {event.is_free ? <span className="badge">Free</span> : null}
-                    </div>
-                  </a>
+                  {href ? (
+                    <a
+                      className="event-card"
+                      href={href}
+                      {...(event.event_url ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                    >
+                      {cardContent}
+                    </a>
+                  ) : (
+                    <div className="event-card">{cardContent}</div>
+                  )}
                 </li>
               )
             })}

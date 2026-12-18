@@ -1,4 +1,4 @@
-name: Nightly event sync
+name: Nightly event and news sync
 
 on:
   schedule:
@@ -23,11 +23,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run event sync
+      - name: Run event sync, then news sync
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ secrets.ANTHROPIC_MODEL }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          SYNC_TIME_BUDGET_SECONDS: '1200'
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          SYNC_REPORT_EMAIL: ${{ secrets.SYNC_REPORT_EMAIL }}
+          SITE_URL: ${{ secrets.SITE_URL }}
+          SYNC_TIME_BUDGET_SECONDS: '900'
+          NEWS_TIME_BUDGET_SECONDS: '300'
+          NEWS_MAX_AI_CALLS: '150'
         run: npx tsx scripts/run-event-sync.ts
-

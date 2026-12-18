@@ -9,6 +9,12 @@ export function AdminNav() {
       <NavLink to="/admin/quick-add" className={linkClassName}>
         Quick add
       </NavLink>
+      <NavLink to="/admin/review" className={linkClassName}>
+        Review
+      </NavLink>
+      <NavLink to="/admin/sources" className={linkClassName}>
+        Sources
+      </NavLink>
       <NavLink to="/admin/places" className={linkClassName}>
         Places
       </NavLink>

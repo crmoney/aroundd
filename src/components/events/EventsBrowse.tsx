@@ -94,10 +94,14 @@ export function EventsBrowse({ citySlug, areaSlug }: EventsBrowseProps) {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const forcePicker = searchParams.get('pick') === '1'
-  const [legacyCityChoices, setLegacyCityChoices] = useState<EventCityCount[] | null>(null)
-  const [legacyResolving, setLegacyResolving] = useState(
-    () => Boolean(citySlug && !parseEventCitySlug(citySlug).stateCode),
-  )
+  const legacySlug = citySlug && !parseEventCitySlug(citySlug).stateCode ? citySlug : null
+  const [legacyLookup, setLegacyLookup] = useState<{
+    slug: string
+    choices: EventCityCount[] | null
+  } | null>(null)
+  const legacyResolving = legacySlug != null && legacyLookup?.slug !== legacySlug
+  const legacyCityChoices =
+    legacySlug != null && legacyLookup?.slug === legacySlug ? legacyLookup.choices : null
 
   const pickerKeepRef = useRef<string | null>(null)
   const pickerReturnRef = useRef<StoredPickerReturn | null>(null)
@@ -196,44 +200,31 @@ export function EventsBrowse({ citySlug, areaSlug }: EventsBrowseProps) {
   const bootstrapKey = `${citySlug ?? ''}|${areaSlug ?? ''}|${forcePicker}|${baseFilters.personName ?? ''}`
 
   useEffect(() => {
-    if (!citySlug) {
-      setLegacyCityChoices(null)
-      setLegacyResolving(false)
-      return
-    }
-    const parsed = parseEventCitySlug(citySlug)
-    if (parsed.stateCode) {
-      setLegacyCityChoices(null)
-      setLegacyResolving(false)
+    if (!citySlug) return
+    if (!legacySlug) {
       saveEventsCity(eventCityLabelFromSlug(citySlug))
       return
     }
 
     let cancelled = false
-    setLegacyResolving(true)
-    findEventCitiesForLegacySlug(citySlug)
+    findEventCitiesForLegacySlug(legacySlug)
       .then((matches) => {
         if (cancelled) return
-        if (matches.length === 1 && matches[0].slug !== citySlug) {
+        if (matches.length === 1 && matches[0].slug !== legacySlug) {
           navigate(`/events/${matches[0].slug}`, { replace: true })
           return
         }
-        if (matches.length > 1) {
-          setLegacyCityChoices(matches)
-          setLoading(false)
-        } else {
-          setLegacyCityChoices(null)
-        }
-        setLegacyResolving(false)
+        if (matches.length > 1) setLoading(false)
+        setLegacyLookup({ slug: legacySlug, choices: matches.length > 1 ? matches : null })
       })
       .catch(() => {
-        if (!cancelled) setLegacyResolving(false)
+        if (!cancelled) setLegacyLookup({ slug: legacySlug, choices: null })
       })
 
     return () => {
       cancelled = true
     }
-  }, [citySlug, navigate])
+  }, [citySlug, legacySlug, navigate])
 
   useEffect(() => {
     if (legacyResolving || legacyCityChoices) return
@@ -297,7 +288,9 @@ export function EventsBrowse({ citySlug, areaSlug }: EventsBrowseProps) {
   ])
 
   const scopeRef = useRef(scope)
-  scopeRef.current = scope
+  useEffect(() => {
+    scopeRef.current = scope
+  }, [scope])
 
   useEffect(() => {
     const activeScope = scopeRef.current
@@ -470,7 +463,7 @@ export function EventsBrowse({ citySlug, areaSlug }: EventsBrowseProps) {
   const isPicker = scope?.type === 'picker'
   const pickerKeepLabel = scope?.type === 'picker' ? scope.keepLabel : null
 
-  const heading = useMemo(() => {
+  function renderHeading() {
     if (!scope || scope.type === 'picker') return 'Pick a city'
     if (scope.type === 'person') {
       return <>Events with {scope.name}</>
@@ -515,7 +508,8 @@ export function EventsBrowse({ citySlug, areaSlug }: EventsBrowseProps) {
         {changeControl}
       </>
     )
-  }, [scope, areaSlug, citySlug])
+  }
+  const heading = renderHeading()
 
   const pageTitle = useMemo(() => {
     if (areaSlug && scope?.type === 'area') {

@@ -10,18 +10,19 @@ export function GuidePage() {
   const { townSlug, guideSlug } = useParams()
   const [town, setTown] = useState<Town | null>(null)
   const [guide, setGuide] = useState<Guide | null>(null)
-  const [loading, setLoading] = useState(true)
+  const guideKey = `${townSlug ?? ''}/${guideSlug ?? ''}`
+  const [loadedKey, setLoadedKey] = useState<string | null>(null)
+  const loading = loadedKey !== guideKey
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!townSlug || !guideSlug) return
     let cancelled = false
-    setLoading(true)
-    setError(null)
 
     Promise.all([getTownBySlug(townSlug), getPublishedGuide(townSlug, guideSlug)])
       .then(([loadedTown, loadedGuide]) => {
         if (cancelled) return
+        setError(null)
         setTown(loadedTown)
         setGuide(loadedGuide)
       })
@@ -29,7 +30,7 @@ export function GuidePage() {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load guide')
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) setLoadedKey(`${townSlug}/${guideSlug}`)
       })
 
     return () => {

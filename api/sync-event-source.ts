@@ -18,29 +18,6 @@ function parseBody(req: VercelRequest): { sourceId?: string } | null {
   return null
 }
 
-async function markSourceFetchFailed(sourceId: string, detail: string): Promise<void> {
-  try {
-    const supabase = getServiceSupabase()
-    const { data: source } = await supabase
-      .from('shop_event_sources')
-      .select('consecutive_failures')
-      .eq('id', sourceId)
-      .maybeSingle()
-
-    await supabase
-      .from('shop_event_sources')
-      .update({
-        last_checked_at: new Date().toISOString(),
-        last_status: 'fetch_failed',
-        last_error: detail.slice(0, 500),
-        consecutive_failures: (source?.consecutive_failures ?? 0) + 1,
-      })
-      .eq('id', sourceId)
-  } catch (updateError) {
-    console.error('Failed to update shop_event_sources after sync error:', updateError)
-  }
-}
-
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST')
@@ -52,31 +29,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(token ? 403 : 401).json({ error: token ? 'forbidden' : 'unauthorized' })
   }
 
-  const body = parseBody(req)
-  const sourceId = body?.sourceId?.trim()
+  const sourceId = parseBody(req)?.sourceId?.trim()
   if (!sourceId) {
     return res.status(400).json({ error: 'invalid_request' })
   }
 
   try {
     const supabase = getServiceSupabase()
-    const summary = await runEventSync(supabase, { sourceIds: [sourceId], deadlineMs: 45_000 })
+    const summary = await runEventSync(supabase, { sourceIds: [sourceId], deadlineMs: 50_000 })
     const sourceResult = summary.sourceResults[0]
-
-    if (
-      sourceResult &&
-      sourceResult.status !== 'ok' &&
-      sourceResult.status !== 'no_events_found'
-    ) {
-      const detail = sourceResult.error ?? sourceResult.status
-      return res.status(500).json({ error: 'sync_failed', detail })
+    if (!sourceResult) {
+      return res.status(404).json({ error: 'not_found', detail: 'Source not found or turned off' })
     }
-
+    if (sourceResult.status !== 'ok' && sourceResult.status !== 'no_events_found') {
+      return res.status(502).json({ error: 'sync_failed', detail: sourceResult.error ?? sourceResult.status })
+    }
     return res.status(200).json(summary)
   } catch (error) {
-    console.error('Single source sync failed:', error)
-    const detail = shortSyncError(error)
-    await markSourceFetchFailed(sourceId, detail)
-    return res.status(500).json({ error: 'sync_failed', detail })
+    console.error('Single source sync failed:', { sourceId, error: shortSyncError(error) })
+    return res.status(500).json({ error: 'sync_failed', detail: shortSyncError(error) })
   }
 }

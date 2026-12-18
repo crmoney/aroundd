@@ -1,11 +1,21 @@
 import 'dotenv/config'
-import { runEventSync, sendSyncSummaryEmail, type SyncRunSummary } from '../api/_lib/eventSync.js'
+import { runEventSync, type SyncRunSummary } from '../api/_lib/eventSync.js'
+import { DEFAULT_MAX_AI_CALLS, runNewsSync, type NewsRunSummary } from '../api/_lib/newsSync.js'
 import { getServiceSupabase } from '../api/_lib/supabaseAdmin.js'
+import { sendSyncReportEmail } from '../api/_lib/syncReport.js'
 
-function parseBudgetSeconds(): number {
-  const raw = process.env.SYNC_TIME_BUDGET_SECONDS?.trim()
-  const parsed = raw ? Number.parseInt(raw, 10) : 1200
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1200
+function parsePositiveInt(name: string, fallback: number): number {
+  const raw = process.env[name]?.trim()
+  const parsed = raw ? Number.parseInt(raw, 10) : fallback
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback
+}
+
+function parseIdList(name: string): string[] | undefined {
+  const ids = (process.env[name] ?? '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+  return ids.length > 0 ? ids : undefined
 }
 
 function redactSecrets(value: unknown): unknown {
@@ -15,7 +25,7 @@ function redactSecrets(value: unknown): unknown {
 
   const out: Record<string, unknown> = {}
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    if (/secret|token|password|authorization|apikey|service_role|supabase_key/i.test(key)) {
+    if (/secret|token|password|authorization|apikey|api_key|service_role|supabase_key/i.test(key)) {
       out[key] = '[redacted]'
       continue
     }
@@ -26,97 +36,117 @@ function redactSecrets(value: unknown): unknown {
 
 function serializeError(err: unknown): Record<string, unknown> {
   if (err && (typeof err === 'object' || err instanceof Error)) {
-    const raw = JSON.parse(
-      JSON.stringify(err, Object.getOwnPropertyNames(err)),
-    ) as Record<string, unknown>
+    const raw = JSON.parse(JSON.stringify(err, Object.getOwnPropertyNames(err))) as Record<string, unknown>
     return redactSecrets(raw) as Record<string, unknown>
   }
   return { message: String(err) }
 }
 
-function buildRunSummary(summary: SyncRunSummary, totalSources: number, elapsedSeconds: number) {
-  const ok = summary.sourceResults.filter(
-    (row) => row.status === 'ok' || row.status === 'no_events_found',
-  ).length
-  const failed = summary.failedSources.length
-  const rateLimited = summary.sourceResults.filter((row) => row.status === 'rate_limited').length
-
+function eventTotals(summary: SyncRunSummary) {
   return {
-    sourcesChecked: summary.sourceResults.length,
-    sourcesScheduled: totalSources,
-    ok,
-    failed,
-    rate_limited: rateLimited,
-    added: summary.added,
+    sourcesChecked: summary.sourcesChecked,
+    sourcesScheduled: summary.sourcesScheduled,
+    addedPending: summary.addedPending,
+    addedPublished: summary.addedPublished,
     updated: summary.updated,
-    cancelled: summary.cancelled,
+    skippedDuplicate: summary.skippedDuplicate,
     skippedWrongCity: summary.skippedWrongCity,
-    detailFetchWarnings: summary.sourceResults.reduce(
-      (total, row) => total + (row.detailFetchWarnings ?? 0),
-      0,
-    ),
-    elapsedSeconds,
+    saveErrors: summary.saveErrors,
+    failedSources: summary.failedSources.length,
   }
 }
 
-function parseSourceIds(): string[] | undefined {
-  const raw = process.env.SYNC_SOURCE_IDS?.trim()
-  if (!raw) return undefined
-  const ids = raw
-    .split(',')
-    .map((part) => part.trim())
-    .filter(Boolean)
-  return ids.length > 0 ? ids : undefined
+function newsTotals(summary: NewsRunSummary) {
+  return {
+    sourcesChecked: summary.sourcesChecked,
+    sourcesScheduled: summary.sourcesScheduled,
+    aiCalls: summary.aiCalls,
+    aiCallLimit: summary.aiCallLimit,
+    addedPending: summary.addedPending,
+    addedPublished: summary.addedPublished,
+    skippedIrrelevant: summary.skippedIrrelevant,
+    saveErrors: summary.saveErrors,
+    aiErrors: summary.aiErrors,
+    failedSources: summary.failedSources.length,
+  }
 }
 
 async function main(): Promise<void> {
-  const budgetSeconds = parseBudgetSeconds()
-  const deadlineMs = budgetSeconds * 1000
+  const eventBudgetSeconds = parsePositiveInt('SYNC_TIME_BUDGET_SECONDS', 900)
+  const newsBudgetSeconds = parsePositiveInt('NEWS_TIME_BUDGET_SECONDS', 300)
+  const maxAiCalls = parsePositiveInt('NEWS_MAX_AI_CALLS', DEFAULT_MAX_AI_CALLS)
+  const eventSourceIds = parseIdList('SYNC_SOURCE_IDS')
+  const newsSourceIds = parseIdList('NEWS_SOURCE_IDS')
+  const runEvents = !newsSourceIds || Boolean(eventSourceIds)
+  const runNews = !eventSourceIds || Boolean(newsSourceIds)
   const startedAt = Date.now()
 
   const supabase = getServiceSupabase()
+  const crashes: string[] = []
+  let events: SyncRunSummary | null = null
+  let news: NewsRunSummary | null = null
 
-  const { count, error: countError } = await supabase
-    .from('shop_event_sources')
-    .select('id', { count: 'exact', head: true })
-    .eq('active', true)
-
-  if (countError) throw countError
-
-  const sourceIds = parseSourceIds()
-  const totalActive = sourceIds?.length ?? count ?? 0
-  console.info(
-    sourceIds
-      ? `Syncing ${sourceIds.length} selected source(s) (budget ${budgetSeconds}s)`
-      : `Syncing ${totalActive} active sources (budget ${budgetSeconds}s)`,
-  )
-
-  const summary = await runEventSync(supabase, {
-    deadlineMs,
-    sourceIds,
-    parallelSources: sourceIds ? 1 : 6,
-    onSourceComplete: ({ index, total, shopName, result, elapsedMs }) => {
-      const warnings =
-        result.detailFetchWarnings > 0 ? `, detail warnings ${result.detailFetchWarnings}` : ''
-      console.info(
-        `[${index}/${total}] ${shopName} — ${result.status}, found ${result.foundCount}, added ${result.added}, updated ${result.updated}${warnings} (${elapsedMs}ms)`,
-      )
-    },
-  })
-
-  try {
-    await sendSyncSummaryEmail(summary)
-  } catch (emailError) {
-    console.error('Event sync summary email failed:', JSON.stringify(serializeError(emailError), null, 2))
+  if (runEvents) {
+    console.info(`Event sync starting (budget ${eventBudgetSeconds}s)`)
+    try {
+      events = await runEventSync(supabase, {
+        deadlineMs: eventBudgetSeconds * 1000,
+        sourceIds: eventSourceIds,
+        parallelSources: eventSourceIds ? 1 : 6,
+        onSourceComplete: ({ index, total, label, result, elapsedMs }) => {
+          const problems = [
+            result.saveErrors > 0 ? `save errors ${result.saveErrors}` : null,
+            result.detailFetchWarnings > 0 ? `detail warnings ${result.detailFetchWarnings}` : null,
+          ]
+            .filter(Boolean)
+            .join(', ')
+          console.info(
+            `[events ${index}/${total}] ${label} — ${result.status}, found ${result.foundCount}, ` +
+              `pending +${result.addedPending}, published +${result.addedPublished}, updated ${result.updated}` +
+              `${problems ? `, ${problems}` : ''} (${elapsedMs}ms)`,
+          )
+        },
+      })
+      console.info(JSON.stringify({ events: eventTotals(events) }, null, 2))
+    } catch (error) {
+      crashes.push(`Event sync: ${error instanceof Error ? error.message : String(error)}`)
+      console.error('Event sync crashed:', JSON.stringify(serializeError(error), null, 2))
+    }
   }
 
-  const elapsedSeconds = Math.round((Date.now() - startedAt) / 1000)
-  const finalSummary = buildRunSummary(summary, totalActive, elapsedSeconds)
-  console.info(JSON.stringify(finalSummary, null, 2))
-  process.exitCode = 0
+  if (runNews) {
+    console.info(`News sync starting (budget ${newsBudgetSeconds}s, up to ${maxAiCalls} AI calls)`)
+    try {
+      news = await runNewsSync(supabase, {
+        deadlineMs: newsBudgetSeconds * 1000,
+        sourceIds: newsSourceIds,
+        maxAiCalls,
+        onSourceComplete: ({ index, total, name, result }) => {
+          console.info(
+            `[news ${index}/${total}] ${name} — ${result.status}, items ${result.foundCount}, new ${result.newCount}, ` +
+              `AI calls ${result.aiCalls}, pending +${result.addedPending}, published +${result.addedPublished}, ` +
+              `not relevant ${result.skippedIrrelevant}, errors ${result.saveErrors + result.aiErrors}`,
+          )
+        },
+      })
+      console.info(JSON.stringify({ news: newsTotals(news) }, null, 2))
+    } catch (error) {
+      crashes.push(`News sync: ${error instanceof Error ? error.message : String(error)}`)
+      console.error('News sync crashed:', JSON.stringify(serializeError(error), null, 2))
+    }
+  }
+
+  try {
+    await sendSyncReportEmail(events, news, crashes)
+  } catch (emailError) {
+    console.error('Sync report email failed:', JSON.stringify(serializeError(emailError), null, 2))
+  }
+
+  console.info(`Sync finished in ${Math.round((Date.now() - startedAt) / 1000)}s`)
+  process.exitCode = crashes.length > 0 ? 1 : 0
 }
 
 main().catch((error) => {
-  console.error('Event sync run crashed:', JSON.stringify(serializeError(error), null, 2))
+  console.error('Sync run crashed:', JSON.stringify(serializeError(error), null, 2))
   process.exitCode = 1
 })

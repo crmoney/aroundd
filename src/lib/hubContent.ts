@@ -146,8 +146,10 @@ export type NewsItem = {
   source_url: string
   published_on: string
   expires_on: string | null
-  status: PublishStatus
+  status: NewsStatus
 }
+
+export type NewsStatus = PublishStatus | 'pending'
 
 export type NewsItemInput = {
   town: string
@@ -158,7 +160,7 @@ export type NewsItemInput = {
   source_url: string
   published_on: string
   expires_on: string | null
-  status: PublishStatus
+  status: NewsStatus
   created_by?: string | null
 }
 
@@ -192,7 +194,9 @@ export type TownWeekEvent = {
   timezone: string
   is_free: boolean
   event_url: string | null
-  shop: { name: string; neighborhood: string | null }
+  status: 'published' | 'cancelled'
+  venue_name: string | null
+  shop: { name: string; neighborhood: string | null } | null
 }
 
 function one<T>(value: T | T[] | null | undefined): T | null {
@@ -214,19 +218,22 @@ export async function listTownWeekEvents(townSlug: string): Promise<TownWeekEven
   const { data, error } = await supabase
     .from('shop_events')
     .select(
-      'id, title, event_type, starts_at, ends_at, timezone, is_free, event_url, shop:shops!inner(name, neighborhood, town)',
+      'id, title, event_type, starts_at, ends_at, timezone, is_free, event_url, status, venue_name, shop:shops!shop_events_shop_id_fkey(name, neighborhood, is_archived)',
     )
-    .eq('status', 'published')
-    .eq('shop.town', townSlug)
+    .eq('town', townSlug)
+    .in('status', ['published', 'cancelled'])
     .gte('starts_at', start.toISOString())
     .lte('starts_at', end.toISOString())
     .order('starts_at', { ascending: true })
-    .limit(8)
+    .limit(12)
 
   if (error) throw error
-  return (data ?? []).map((row) => {
-    const shop = one(row.shop as TownWeekEvent['shop'] | TownWeekEvent['shop'][] | null)
-    return {
+  type WeekShop = { name: string; neighborhood: string | null; is_archived: boolean }
+  const events: TownWeekEvent[] = []
+  for (const row of data ?? []) {
+    const shop = one(row.shop as WeekShop | WeekShop[] | null)
+    if (shop?.is_archived) continue
+    events.push({
       id: row.id,
       title: row.title,
       event_type: row.event_type,
@@ -235,12 +242,12 @@ export async function listTownWeekEvents(townSlug: string): Promise<TownWeekEven
       timezone: row.timezone,
       is_free: row.is_free,
       event_url: row.event_url,
-      shop: {
-        name: shop?.name ?? 'Place',
-        neighborhood: shop?.neighborhood ?? null,
-      },
-    }
-  })
+      status: row.status === 'cancelled' ? 'cancelled' : 'published',
+      venue_name: row.venue_name ?? null,
+      shop: shop ? { name: shop.name, neighborhood: shop.neighborhood ?? null } : null,
+    })
+  }
+  return events.slice(0, 8)
 }
 
 const HAPPY_HOUR_SELECT =
@@ -417,7 +424,7 @@ function mapNews(row: Record<string, unknown>): NewsItem {
     source_url: String(row.source_url ?? ''),
     published_on: String(row.published_on),
     expires_on: row.expires_on != null ? String(row.expires_on) : null,
-    status: row.status === 'hidden' ? 'hidden' : 'published',
+    status: row.status === 'hidden' || row.status === 'pending' ? row.status : 'published',
   }
 }
 
@@ -467,7 +474,7 @@ export async function saveNews(id: string | null, input: NewsItemInput): Promise
   if (error) throw error
 }
 
-export async function setNewsStatus(id: string, status: PublishStatus): Promise<void> {
+export async function setNewsStatus(id: string, status: NewsStatus): Promise<void> {
   assertSupabaseConfigured()
   const { error } = await supabase.from('news_items').update({ status }).eq('id', id)
   if (error) throw error

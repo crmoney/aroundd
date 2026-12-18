@@ -72,6 +72,7 @@ async function getUpcomingEventEntries(req: VercelRequest): Promise<SitemapEntry
     .from('shop_events')
     .select('id, updated_at, starts_at, ends_at')
     .eq('status', 'published')
+    .not('shop_id', 'is', null)
     .gte('starts_at', cutoff)
     .order('starts_at')
 

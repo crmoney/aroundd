@@ -124,7 +124,15 @@ function QuickAdd() {
         if (!cancelled) setError(recordErrorMessage(err, 'Failed to load towns'))
       })
       .finally(() => {
-        if (!cancelled) setTownsReady(true)
+        if (cancelled) return
+        setTownsReady(true)
+        const stored = readQuickAddDraft()
+        if (!stored) return
+        setTownSlug(stored.townSlug)
+        setForm(stored.form)
+        setSourceUrl(stored.sourceUrl)
+        setConfidence(stored.confidence)
+        setMissing(stored.missing)
       })
     return () => {
       cancelled = true
@@ -134,14 +142,8 @@ function QuickAdd() {
   useEffect(() => {
     if (!townsReady) return
     const stored = readQuickAddDraft()
-    if (!stored) return
-    setTownSlug(stored.townSlug)
-    setForm(stored.form)
-    setSourceUrl(stored.sourceUrl)
-    setConfidence(stored.confidence)
-    setMissing(stored.missing)
     const placeId = searchParams.get('place')
-    if (!placeId || (stored.form.kind !== 'event' && stored.form.kind !== 'happy_hour')) return
+    if (!stored || !placeId || (stored.form.kind !== 'event' && stored.form.kind !== 'happy_hour')) return
     let cancelled = false
     getShopById(placeId)
       .then((shop) => {
@@ -187,10 +189,7 @@ function QuickAdd() {
   }, [venueName, venueShopId, townSlug])
 
   useEffect(() => {
-    if (!form) {
-      setDuplicates([])
-      return
-    }
+    if (!form) return
     let cancelled = false
     const timer = window.setTimeout(() => {
       findQuickAddDuplicates(form, sourceUrl)
@@ -402,6 +401,7 @@ function QuickAdd() {
       }
       clearQuickAddDraft()
       setForm(null)
+      setDuplicates([])
       setSaved(true)
     } catch (err) {
       setError(recordErrorMessage(err, 'Failed to save'))

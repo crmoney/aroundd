@@ -41,9 +41,19 @@ export function eventTypeLabel(type: string): string {
   return 'Event'
 }
 
-export type ShopEventStatus = 'published' | 'cancelled' | 'hidden'
+export type ShopEventStatus = 'published' | 'cancelled' | 'hidden' | 'pending'
 
 export type ShopEventSourceKind = 'manual' | 'link_import' | 'auto'
+
+export const EVENT_SOURCE_KINDS = ['venue_page', 'calendar_feed', 'town_calendar'] as const
+
+export type EventSourceKind = (typeof EVENT_SOURCE_KINDS)[number]
+
+export const EVENT_SOURCE_KIND_LABELS: Record<EventSourceKind, string> = {
+  venue_page: 'Venue page',
+  calendar_feed: 'Calendar feed',
+  town_calendar: 'Town calendar',
+}
 
 export type ShopEventSourceStatus =
   | 'ok'
@@ -62,7 +72,11 @@ export type ShopEventSourceStatus =
 
 export type ShopEvent = {
   id: string
-  shop_id: string
+  shop_id: string | null
+  town: string | null
+  venue_name: string | null
+  venue_address: string | null
+  source_id: string | null
   title: string
   event_type: ShopEventType
   people: string[]
@@ -87,7 +101,11 @@ export type ShopEvent = {
 
 export type ShopEventSource = {
   id: string
-  shop_id: string
+  shop_id: string | null
+  town: string | null
+  kind: EventSourceKind
+  label: string | null
+  auto_publish: boolean
   url: string
   active: boolean
   last_checked_at: string | null
@@ -104,24 +122,32 @@ export type ShopEventSourceWithShop = ShopEventSource & {
     name: string
     city: string | null
     state: string | null
-  }
+    town: string | null
+  } | null
+}
+
+export type EventShop = {
+  id: string
+  name: string
+  city: string | null
+  state: string | null
+  address: string
+  google_place_id: string | null
+  is_closed: boolean
+  is_archived: boolean
 }
 
 export type ShopEventWithShop = ShopEvent & {
-  shop: {
-    id: string
-    name: string
-    city: string | null
-    state: string | null
-    address: string
-    google_place_id: string | null
-    is_closed: boolean
-    is_archived: boolean
-  }
+  shop: EventShop
+}
+
+/** Admin views also include town-wide events that aren't attached to a place. */
+export type AdminShopEvent = ShopEvent & {
+  shop: EventShop | null
 }
 
 export type ShopEventInput = {
-  shop_id: string
+  shop_id: string | null
   title: string
   event_type: ShopEventType
   people: string[]

@@ -1,7 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchStructuredPerformersForEventUrl } from './eventPeopleFetch.js'
-import { timezoneFromShopState } from './eventNormalize.js'
-import type { BookmanagerStoreConfig } from './bookmanager.js'
 import { RobotsCache } from './eventReader.js'
 
 const MAX_REFILL_ATTEMPTS_PER_SOURCE = 3
@@ -32,19 +30,15 @@ function isEmptyPeople(people: unknown): boolean {
 export async function refillPeopleForSource(
   supabase: SupabaseClient,
   options: {
-    shopIds: string[]
-    shopName: string
-    shopState: string | null
-    eventSourcePageUrl: string | null
+    sourceId: string
+    placeName: string
     robots: RobotsCache
   },
 ): Promise<PeopleRefillResult> {
   const result: PeopleRefillResult = { attempts: 0, filled: 0, warnings: 0 }
-  if (options.shopIds.length === 0) return result
 
   const cutoff = eventListCutoffIso()
   const cooldown = refillCooldownIso()
-  const bookmanagerConfigCache = new Map<string, BookmanagerStoreConfig | null>()
   const deadline = Date.now() + DETAIL_BUDGET_MS
 
   type RefillRow = {
@@ -59,10 +53,10 @@ export async function refillPeopleForSource(
   const primary = await supabase
     .from('shop_events')
     .select('id, event_url, external_id, people, people_checked_at')
-    .in('shop_id', options.shopIds)
+    .eq('source_id', options.sourceId)
     .eq('source', 'auto')
     .eq('edited_manually', false)
-    .eq('status', 'published')
+    .in('status', ['published', 'pending'])
     .gte('starts_at', cutoff)
     .or(`people_checked_at.is.null,people_checked_at.lt.${cooldown}`)
     .order('starts_at', { ascending: true })
@@ -75,10 +69,10 @@ export async function refillPeopleForSource(
     const fallback = await supabase
       .from('shop_events')
       .select('id, event_url, external_id, people')
-      .in('shop_id', options.shopIds)
+      .eq('source_id', options.sourceId)
       .eq('source', 'auto')
       .eq('edited_manually', false)
-      .eq('status', 'published')
+      .in('status', ['published', 'pending'])
       .gte('starts_at', cutoff)
       .order('starts_at', { ascending: true })
       .limit(50)
@@ -118,10 +112,7 @@ export async function refillPeopleForSource(
     try {
       performers = await fetchStructuredPerformersForEventUrl(detailUrl, {
         robots: options.robots,
-        shopName: options.shopName,
-        shopTimezone: timezoneFromShopState(options.shopState),
-        eventSourcePageUrl: options.eventSourcePageUrl,
-        bookmanagerConfigCache,
+        placeName: options.placeName,
       })
     } catch (err) {
       result.warnings += 1
