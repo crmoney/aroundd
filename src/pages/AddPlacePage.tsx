@@ -12,6 +12,11 @@ import { createSessionToken, fetchPlaceDetails, type PlaceSuggestion } from '../
 import { createShop, findShopByGooglePlaceId } from '../lib/shops'
 import { listTowns, type Town } from '../lib/towns'
 
+function safeQuickAddReturn(value: string | null): string | null {
+  if (!value || !value.startsWith('/admin/quick-add') || value.startsWith('//')) return null
+  return value
+}
+
 export function AddPlacePage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -23,6 +28,8 @@ export function AddPlacePage() {
   const [error, setError] = useState<string | null>(null)
   const sessionTokenRef = useRef(createSessionToken())
   const isAdmin = isAdminEmail(user?.email)
+  const returnTo = safeQuickAddReturn(searchParams.get('return'))
+  const searchQuery = searchParams.get('q') ?? ''
   const town = towns.find((item) => item.slug === townSlug) ?? null
   const bias = useMemo(
     () => (town ? { lat: town.lat, lng: town.lng } : undefined),
@@ -69,7 +76,7 @@ export function AddPlacePage() {
           setError(ARCHIVED_SHOP_MESSAGE)
           return
         }
-        navigate(`/places/${existing.id}`)
+        navigate(returnTo ? `${returnTo}?place=${existing.id}` : `/places/${existing.id}`)
         return
       }
 
@@ -103,7 +110,7 @@ export function AddPlacePage() {
       })
 
       trackPlaceAdded(place.id)
-      navigate(`/places/${place.id}`)
+      navigate(returnTo ? `${returnTo}?place=${place.id}` : `/places/${place.id}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not add this place')
     } finally {
@@ -119,8 +126,8 @@ export function AddPlacePage() {
         path="/places/add"
         noIndex
       />
-      <Link to="/admin/places" className="back-link">
-        Places
+      <Link to={returnTo ?? '/admin/places'} className="back-link">
+        {returnTo ? 'Quick add' : 'Places'}
       </Link>
       <h1>Add a place</h1>
       <p className="lead">
@@ -158,7 +165,9 @@ export function AddPlacePage() {
               placeholder="Optional"
             />
           </label>
-          {town ? <ShopSearchStep bias={bias} onSelect={handlePlaceSelect} /> : null}
+          {town ? (
+            <ShopSearchStep bias={bias} initialQuery={searchQuery} onSelect={handlePlaceSelect} />
+          ) : null}
           <LiveStatus message={loading ? 'Saving place…' : null} />
           <LiveAlert message={error} />
         </>

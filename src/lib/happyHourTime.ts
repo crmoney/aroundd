@@ -10,18 +10,49 @@ function toMinutes(value: string): number {
   return hours * 60 + minutes
 }
 
+function parseClock(value: string): { hour: number; minute: number; period: 'AM' | 'PM' } {
+  const [hoursPart, minutesPart] = value.split(':')
+  const hours = Number.parseInt(hoursPart ?? '', 10)
+  const minutes = Number.parseInt(minutesPart ?? '', 10)
+  const hour24 = Number.isFinite(hours) ? hours : 0
+  const minute = Number.isFinite(minutes) ? minutes : 0
+  return {
+    hour: hour24 % 12 || 12,
+    minute,
+    period: hour24 >= 12 ? 'PM' : 'AM',
+  }
+}
+
+function formatCompactClock(value: string, includePeriod: boolean): string {
+  const clock = parseClock(value)
+  const minutePart = clock.minute === 0 ? '' : `:${String(clock.minute).padStart(2, '0')}`
+  const time = `${clock.hour}${minutePart}`
+  return includePeriod ? `${time} ${clock.period}` : time
+}
+
 export function formatClock(value: string): string {
-  const [hours, minutes] = value.split(':').map((part) => Number.parseInt(part, 10))
-  const date = new Date(2000, 0, 1, hours || 0, minutes || 0)
-  return new Intl.DateTimeFormat('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(date)
+  return formatCompactClock(value, true)
+}
+
+export function formatTimeRange(start: string, end: string): string {
+  const startClock = parseClock(start)
+  const endClock = parseClock(end)
+  if (startClock.period === endClock.period) {
+    return `${formatCompactClock(start, false)}–${formatCompactClock(end, true)}`
+  }
+  return `${formatCompactClock(start, true)}–${formatCompactClock(end, true)}`
+}
+
+function sameDays(days: number[], expected: number[]): boolean {
+  return days.length === expected.length && expected.every((day, index) => days[index] === day)
 }
 
 export function formatDayList(days: number[]): string {
   const unique = [...new Set(days.filter((day) => day >= 0 && day <= 6))].sort((a, b) => a - b)
   if (unique.length === 0) return ''
+  if (unique.length === 7) return 'Every day'
+  if (sameDays(unique, [1, 2, 3, 4, 5])) return 'Weekdays'
+  if (sameDays(unique, [0, 6])) return 'Weekends'
 
   const ranges: string[] = []
   let start = unique[0]
@@ -43,7 +74,7 @@ export function formatDayList(days: number[]): string {
 
 export function formatHappyHourWindow(days: number[], start: string, end: string): string {
   const dayPart = formatDayList(days)
-  const timePart = `${formatClock(start)}–${formatClock(end)}`
+  const timePart = formatTimeRange(start, end)
   return dayPart ? `${dayPart}, ${timePart}` : timePart
 }
 

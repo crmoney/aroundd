@@ -82,8 +82,8 @@ export const JOIN_PLATFORM_LABELS: Record<JoinPlatform, string> = {
   meetup: 'Meetup',
   facebook: 'Facebook',
   partiful: 'Partiful',
-  website: 'website',
-  other: 'other',
+  website: 'Website',
+  other: 'Other',
 }
 
 export type CommunityGroup = {

@@ -20,17 +20,17 @@ export function getBearerToken(req: VercelRequest): string | null {
   return token || null
 }
 
-export async function requireModerationAdmin(token: string): Promise<boolean> {
+export async function getModerationAdmin(token: string): Promise<{ id: string } | null> {
   const supabaseUrl = getSupabaseUrl()
   const anonKey = getSupabaseAnonKey()
-  if (!supabaseUrl || !anonKey) return false
+  if (!supabaseUrl || !anonKey) return null
 
   const supabase = createClient(normalizeSupabaseUrl(supabaseUrl), anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
 
   const { data: userData, error: userError } = await supabase.auth.getUser(token)
-  if (userError || !userData.user) return false
+  if (userError || !userData.user) return null
 
   const authed = createClient(normalizeSupabaseUrl(supabaseUrl), anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -38,5 +38,10 @@ export async function requireModerationAdmin(token: string): Promise<boolean> {
   })
 
   const { data: isAdmin, error: adminError } = await authed.rpc('is_moderation_admin')
-  return !adminError && Boolean(isAdmin)
+  if (adminError || !isAdmin) return null
+  return { id: userData.user.id }
+}
+
+export async function requireModerationAdmin(token: string): Promise<boolean> {
+  return (await getModerationAdmin(token)) != null
 }

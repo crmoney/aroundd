@@ -7,7 +7,8 @@ import { useAuth } from '../lib/auth'
 import { formatEventCardDateTime } from '../lib/eventDateTime'
 import { eventTypeLabel } from '../lib/eventTypes'
 import {
-  formatHappyHourWindow,
+  formatDayList,
+  formatTimeRange,
   isHappyHourOnNow,
 } from '../lib/happyHourTime'
 import {
@@ -134,115 +135,136 @@ export function TownPage() {
 
         <HubSection
           title="This week"
+          description="Events over the next seven days."
           empty="Nothing scheduled this week."
           count={events.length}
           addHref={isAdmin ? '/admin/events' : null}
         >
-          <ul className="hub-list">
-            {events.map((event) => {
+          <ul className="card-grid">
+            {events.map((event, index) => {
               const href = event.event_url || `/events/${event.id}`
               const external = Boolean(event.event_url)
               return (
-                <li key={event.id} className="hub-row">
-                  <p className="hub-meta">
-                    {formatEventCardDateTime(event.starts_at, event.timezone)}
-                    {' · '}
-                    {eventTypeLabel(event.event_type)}
-                  </p>
-                  <h3>
-                    <a href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
-                      {event.title}
-                    </a>
-                  </h3>
-                  <p>
-                    {event.shop.name}
-                    {event.shop.neighborhood ? ` · ${event.shop.neighborhood}` : ''}
-                  </p>
-                  {event.is_free ? <span className="badge">Free</span> : null}
+                <li key={event.id}>
+                  <a
+                    className="event-card"
+                    href={href}
+                    {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                  >
+                    <div className={`event-card-top event-card-top-${index % 4}`}>
+                      <span className="event-card-pill">
+                        {formatEventCardDateTime(event.starts_at, event.timezone)}
+                      </span>
+                    </div>
+                    <div className="event-card-body">
+                      <p className="event-card-type">{eventTypeLabel(event.event_type)}</p>
+                      <h3>{event.title}</h3>
+                      <p>
+                        {event.shop.name}
+                        {event.shop.neighborhood ? ` · ${event.shop.neighborhood}` : ''}
+                      </p>
+                      {event.is_free ? <span className="badge">Free</span> : null}
+                    </div>
+                  </a>
                 </li>
               )
             })}
           </ul>
-          {events.length > 0 ? (
-            <p>
-              <Link to={`/events/${town.slug}`}>See all events</Link>
-            </p>
-          ) : null}
+          <p className="see-all">
+            <Link to={`/events/${town.slug}`}>See all events</Link>
+          </p>
         </HubSection>
 
-        <HubSection
-          title="Happy hours"
-          empty="No happy hours added yet."
-          count={sortedHours.length}
-          addHref={isAdmin ? `/admin/happy-hours?town=${town.slug}` : null}
-        >
-          <ul className="hub-list">
-            {sortedHours.map((hour) => {
-              const onNow = isHappyHourOnNow(hour.days, hour.start_time, hour.end_time, town.timezone)
-              return (
-                <li key={hour.id} className="hub-row">
-                  <h3>
-                    {hour.shop?.name ?? 'Place'}
-                    {onNow ? <span className="badge">On now</span> : null}
-                  </h3>
-                  <p>{hour.deal}</p>
-                  <p className="hub-meta">{formatHappyHourWindow(hour.days, hour.start_time, hour.end_time)}</p>
+        <div className="hub-split">
+          <HubSection
+            title="Happy hours"
+            description="Where to go when the workday ends."
+            empty="No happy hours added yet."
+            count={sortedHours.length}
+            addHref={isAdmin ? `/admin/happy-hours?town=${town.slug}` : null}
+            className="hub-panel hub-panel-hours"
+          >
+            <ul className="panel-list">
+              {sortedHours.map((hour) => {
+                const onNow = isHappyHourOnNow(hour.days, hour.start_time, hour.end_time, town.timezone)
+                return (
+                  <li key={hour.id} className="hour-row">
+                    <div className="hour-main">
+                      <h3>
+                        {hour.shop?.name ?? 'Place'}
+                        {onNow ? <span className="badge">On now</span> : null}
+                      </h3>
+                      <p>{hour.deal}</p>
+                    </div>
+                    <div className="hour-when">
+                      <span className="hour-days">{formatDayList(hour.days)}</span>
+                      <span className="hour-time">{formatTimeRange(hour.start_time, hour.end_time)}</span>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </HubSection>
+
+          <HubSection
+            title="Find your people"
+            description="Groups that meet around town."
+            empty="No groups added yet."
+            count={groups.length}
+            addHref={isAdmin ? `/admin/groups?town=${town.slug}` : null}
+            className="hub-panel hub-panel-people"
+          >
+            <ul className="panel-list">
+              {groups.map((group) => (
+                <li key={group.id} className="group-row">
+                  <span className="group-mark" aria-hidden="true">
+                    {group.name.trim().charAt(0).toUpperCase()}
+                  </span>
+                  <div className="group-copy">
+                    <h3>{group.name}</h3>
+                    <div className="tag-row">
+                      <span className="tag">{GROUP_CATEGORY_LABELS[group.category] ?? group.category}</span>
+                      {group.is_newcomer_friendly ? <span className="tag">Newcomer friendly</span> : null}
+                    </div>
+                    {group.meets_text ? <p>{group.meets_text}</p> : null}
+                    {group.join_url ? (
+                      <p>
+                        <a href={group.join_url} target="_blank" rel="noopener noreferrer">
+                          Join via {group.join_platform ? JOIN_PLATFORM_LABELS[group.join_platform] : 'link'} →
+                        </a>
+                      </p>
+                    ) : null}
+                  </div>
                 </li>
-              )
-            })}
-          </ul>
-        </HubSection>
-
-        <HubSection
-          title="Find your people"
-          empty="No groups added yet."
-          count={groups.length}
-          addHref={isAdmin ? `/admin/groups?town=${town.slug}` : null}
-        >
-          <ul className="hub-list">
-            {groups.map((group) => (
-              <li key={group.id} className="hub-row">
-                <h3>
-                  {group.name}
-                  {group.is_newcomer_friendly ? <span className="badge">Newcomer friendly</span> : null}
-                </h3>
-                {group.meets_text ? <p>{group.meets_text}</p> : null}
-                <p className="hub-meta">{GROUP_CATEGORY_LABELS[group.category] ?? group.category}</p>
-                {group.join_url ? (
-                  <p>
-                    <a href={group.join_url} target="_blank" rel="noopener noreferrer">
-                      Join via {group.join_platform ? JOIN_PLATFORM_LABELS[group.join_platform] : 'link'}
-                    </a>
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </HubSection>
+              ))}
+            </ul>
+          </HubSection>
+        </div>
 
         <HubSection
           title="Town news"
+          description="The latest from local sources."
           empty="No news yet."
           count={news.length}
           addHref={isAdmin ? `/admin/news?town=${town.slug}` : null}
         >
-          <ul className="hub-list">
+          <ul className="news-list">
             {news.map((item) => (
-              <li key={item.id} className="hub-row">
+              <li key={item.id} className="news-row">
+                <span className="tag">{NEWS_CATEGORY_LABELS[item.category] ?? item.category}</span>
                 <h3>{item.title}</h3>
                 {item.summary ? <p>{item.summary}</p> : null}
                 <p className="hub-meta">
-                  {NEWS_CATEGORY_LABELS[item.category] ?? item.category}
-                  {' · '}
                   {formatPublishedDate(item.published_on)}
+                  {item.source_url ? (
+                    <>
+                      {' · '}
+                      <a href={item.source_url} target="_blank" rel="noopener noreferrer">
+                        Read more at {item.source_name} →
+                      </a>
+                    </>
+                  ) : null}
                 </p>
-                {item.source_url ? (
-                  <p>
-                    <a href={item.source_url} target="_blank" rel="noopener noreferrer">
-                      Read more at {item.source_name}
-                    </a>
-                  </p>
-                ) : null}
               </li>
             ))}
           </ul>
@@ -250,14 +272,15 @@ export function TownPage() {
 
         <HubSection
           title="New here?"
+          description="Short guides for getting oriented."
           empty="No guides yet."
           count={guides.length}
           addHref={isAdmin ? `/admin/guides?town=${town.slug}` : null}
         >
-          <ul className="hub-list">
-            {guides.map((guide) => (
+          <ul className="card-grid">
+            {guides.map((guide, index) => (
               <li key={guide.id}>
-                <Link className="guide-card" to={`/${town.slug}/guides/${guide.slug}`}>
+                <Link className={`guide-card guide-tint-${index % 4}`} to={`/${town.slug}/guides/${guide.slug}`}>
                   <h3>{guide.title}</h3>
                   {guide.subtitle ? <p className="hub-meta">{guide.subtitle}</p> : null}
                 </Link>
@@ -272,24 +295,31 @@ export function TownPage() {
 
 function HubSection({
   title,
+  description,
   empty,
   count,
   addHref,
+  className,
   children,
 }: {
   title: string
+  description: string
   empty: string
   count: number
   addHref: string | null
+  className?: string
   children: ReactNode
 }) {
   return (
-    <section className="hub-section">
+    <section className={className ? `hub-section ${className}` : 'hub-section'}>
       <div className="hub-section-header">
-        <h2>{title}</h2>
+        <div>
+          <h2>{title}</h2>
+          <p className="hub-section-desc">{description}</p>
+        </div>
         {addHref ? <Link to={addHref}>Add</Link> : null}
       </div>
-      {count === 0 ? <p>{empty}</p> : children}
+      {count === 0 ? <p className="hub-empty">{empty}</p> : children}
     </section>
   )
 }

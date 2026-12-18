@@ -2,5 +2,10 @@
   "rewrites": [
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },
     { "source": "/(.*)", "destination": "/index.html" }
-  ]
+  ],
+  "functions": {
+    "api/quick-add-extract.ts": {
+      "maxDuration": 60
+    }
+  }
 }

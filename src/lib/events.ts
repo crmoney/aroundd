@@ -435,7 +435,7 @@ export async function getAdminEvents(): Promise<ShopEventWithShop[]> {
 export async function createShopEvent(
   input: ShopEventInput,
   createdBy: string,
-  options?: { source?: 'manual' | 'link_import' },
+  options?: { source?: 'manual' | 'link_import'; source_url?: string | null },
 ): Promise<ShopEventWithShop> {
   const { data, error } = await supabase
     .from('shop_events')
@@ -443,6 +443,7 @@ export async function createShopEvent(
       ...input,
       created_by: createdBy,
       source: options?.source ?? 'manual',
+      source_url: options?.source_url ?? null,
     })
     .select(buildEventSelect())
     .single()

@@ -8,6 +8,7 @@ import { AdminDashboardPage } from './pages/AdminDashboardPage'
 import { AdminEventSourcesPage } from './pages/AdminEventSourcesPage'
 import { AdminEventsPage } from './pages/AdminEventsPage'
 import { AdminGroupsPage } from './pages/AdminGroupsPage'
+import { AdminQuickAddPage } from './pages/AdminQuickAddPage'
 import { AdminGuidesPage } from './pages/AdminGuidesPage'
 import { AdminHappyHoursPage } from './pages/AdminHappyHoursPage'
 import { AdminNewsPage } from './pages/AdminNewsPage'
@@ -44,6 +45,7 @@ function App() {
           <Route path="sign-in" element={<SignInPage />} />
           <Route path="reset-password" element={<ResetPasswordPage />} />
           <Route path="admin" element={<AdminDashboardPage />} />
+          <Route path="admin/quick-add" element={<AdminQuickAddPage />} />
           <Route path="admin/places" element={<AdminPlacesPage />} />
           <Route path="admin/events" element={<AdminEventsPage />} />
           <Route path="admin/event-sources" element={<AdminEventSourcesPage />} />

@@ -6,6 +6,9 @@ const linkClassName = ({ isActive }: { isActive: boolean }) =>
 export function AdminNav() {
   return (
     <nav className="admin-nav" aria-label="Admin sections">
+      <NavLink to="/admin/quick-add" className={linkClassName}>
+        Quick add
+      </NavLink>
       <NavLink to="/admin/places" className={linkClassName}>
         Places
       </NavLink>
