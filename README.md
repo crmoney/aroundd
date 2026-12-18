@@ -1,6 +1,6 @@
-# Attyc
+# aroundd
 
-A web app for discovering and rating independent bookstores and record stores.
+A local town hub for places and events. The first towns are Savannah, GA, Charleston, SC, and Hilton Head, SC.
 
 ## Stack
 
@@ -16,21 +16,13 @@ A web app for discovering and rating independent bookstores and record stores.
    npm install
    ```
 
-2. Copy the example environment file and fill in your Supabase credentials:
-
-   ```bash
-   cp .env.example .env
-   ```
+2. Copy `.env.example` to `.env.local` and fill in the Supabase and Google keys.
 
 3. Start the development server:
 
    ```bash
    npm run dev
    ```
-
-## TODO
-
-- `shops.google_photo_url` is a legacy name — it now only holds our own storage URLs; rename to `cover_photo_url` later.
 
 ## Project structure
 

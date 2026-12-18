@@ -28,11 +28,11 @@ export function buildEventIcs(event: ShopEventWithShop): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Attyc//Events//EN',
+    'PRODID:-//aroundd//Events//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
-    `UID:${event.id}@attyc.co`,
+    `UID:${event.id}@aroundd`,
     `DTSTAMP:${formatIcsUtc(new Date())}`,
     `DTSTART:${formatIcsUtc(start)}`,
     `DTEND:${formatIcsUtc(end)}`,
@@ -52,7 +52,7 @@ export function downloadEventIcs(event: ShopEventWithShop): void {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `attyc-event-${event.id}.ics`
+  link.download = `aroundd-event-${event.id}.ics`
   link.click()
   URL.revokeObjectURL(url)
 }

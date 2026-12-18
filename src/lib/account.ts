@@ -1,13 +1,4 @@
-import type { PostgrestError } from '@supabase/supabase-js'
 import { supabase } from './supabase'
-import { deleteAllVisitPhotosForUser } from './visitPhotos'
-
-const PASSWORD_RESET_REDIRECT = 'https://attyc.co/reset-password'
-
-function formatSupabaseError(error: PostgrestError, fallback: string): string {
-  const parts = [error.message, error.details, error.hint].filter(Boolean)
-  return parts.length > 0 ? parts.join(' — ') : fallback
-}
 
 export async function requestPasswordReset(email: string): Promise<void> {
   const trimmedEmail = email.trim()
@@ -15,8 +6,9 @@ export async function requestPasswordReset(email: string): Promise<void> {
     throw new Error('Email is required')
   }
 
+  const redirectTo = `${window.location.origin}/reset-password`
   const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
-    redirectTo: PASSWORD_RESET_REDIRECT,
+    redirectTo,
   })
 
   if (error) throw new Error(error.message || 'Failed to send password reset email')
@@ -29,11 +21,4 @@ export async function updatePassword(newPassword: string): Promise<void> {
 
   const { error } = await supabase.auth.updateUser({ password: newPassword })
   if (error) throw new Error(error.message || 'Failed to update password')
-}
-
-export async function deleteOwnAccount(userId: string): Promise<void> {
-  await deleteAllVisitPhotosForUser(userId)
-
-  const { error } = await supabase.rpc('delete_own_account')
-  if (error) throw new Error(formatSupabaseError(error, 'Failed to delete account'))
 }

@@ -14,12 +14,13 @@ import {
 } from './eventsNearRpc'
 import { getMetroAreaBySlug } from './metroAreas'
 import { buildIlikePattern, sanitizeUserFilterText } from './postgrestFilter'
+import { assertSupabaseConfigured } from './env'
 import { supabase } from './supabase'
 import { eventListCutoffIso, isEventPast } from './eventDateTime'
 import type { ShopEventInput, ShopEventStatus, ShopEventType, ShopEventWithShop } from './eventTypes'
 
 const SHOP_SELECT =
-  'id, name, city, state, address, is_closed, is_archived'
+  'id, name, city, state, address, google_place_id, is_closed, is_archived'
 
 function formatSupabaseError(error: PostgrestError, fallback: string): string {
   return error.message || fallback
@@ -157,6 +158,7 @@ async function shopIdsForEventCitySlug(slug: string): Promise<string[]> {
 export async function getPublicEvents(
   filters: PublicEventsFilters = {},
 ): Promise<ShopEventWithShop[]> {
+  assertSupabaseConfigured()
   const limit = filters.limit ?? 30
   const offset = filters.offset ?? 0
   const citySlug = filters.citySlug?.trim()
@@ -392,6 +394,7 @@ export async function getUpcomingEventsForShop(
 }
 
 export async function getEventById(id: string): Promise<ShopEventWithShop | null> {
+  assertSupabaseConfigured()
   const { data, error } = await supabase
     .from('shop_events')
     .select(buildEventSelect())
@@ -404,6 +407,7 @@ export async function getEventById(id: string): Promise<ShopEventWithShop | null
 }
 
 export async function getAdminEvents(): Promise<ShopEventWithShop[]> {
+  assertSupabaseConfigured()
   const { data, error } = await supabase
     .from('shop_events')
     .select(buildEventSelect())

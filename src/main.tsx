@@ -7,12 +7,6 @@ import { ErrorFallback } from './components/ErrorFallback.tsx'
 import { AuthProvider } from './lib/auth.tsx'
 import { initChunkLoadRecovery } from './lib/chunkLoadRecovery.ts'
 import { initSentry, Sentry } from './lib/sentry.ts'
-import '@fontsource-variable/fraunces'
-import '@fontsource-variable/fraunces/wght-italic.css'
-import '@fontsource/instrument-sans/400.css'
-import '@fontsource/instrument-sans/500.css'
-import '@fontsource/instrument-sans/600.css'
-import '@fontsource/ibm-plex-mono/500.css'
 import './index.css'
 
 initSentry()

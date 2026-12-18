@@ -1,7 +1,7 @@
 import { sanitizeUserFilterText } from './postgrestFilter'
 import { isUsStateCode } from './usStates'
 
-const EVENTS_CITY_STORAGE_KEY = 'attyc.events.chosenCity'
+const EVENTS_CITY_STORAGE_KEY = 'aroundd.events.chosenCity'
 
 export type SavedEventsCity = {
   city: string
@@ -124,8 +124,8 @@ export function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
 }
 
-const PICKER_KEEP_KEY = 'attyc.events.pickerKeep'
-const PICKER_RETURN_KEY = 'attyc.events.pickerReturn'
+const PICKER_KEEP_KEY = 'aroundd.events.pickerKeep'
+const PICKER_RETURN_KEY = 'aroundd.events.pickerReturn'
 
 export type StoredPickerReturn =
   | { type: 'city'; label: string; slug?: string; city?: string }

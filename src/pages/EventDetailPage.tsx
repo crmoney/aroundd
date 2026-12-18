@@ -1,11 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { AuthorFollowButton } from '../components/authors/AuthorFollowButton'
-import { AuthorNameLink } from '../components/authors/AuthorNameLink'
-import { AlertPreferencesDialog } from '../components/authors/AlertPreferencesDialog'
-import { useCompletePendingAuthorFollow } from '../hooks/useCompletePendingAuthorFollow'
-import { useAuth } from '../lib/auth'
 import { EventStructuredData } from '../components/EventStructuredData'
+import { OpenInGoogleMapsLink } from '../components/OpenInGoogleMapsLink'
 import { EventTicketCard } from '../components/EventTicketCard'
 import { LiveAlert, LiveStatus } from '../components/LiveMessage'
 import { PageMeta } from '../components/PageMeta'
@@ -27,22 +23,13 @@ import type { ShopEventWithShop } from '../lib/eventTypes'
 import { formatShopAddress } from '../lib/shopAddress'
 import { NotFoundPage } from './NotFoundPage'
 
-function googleMapsDirectionsUrl(address: string): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
-}
-
 export function EventDetailPage() {
   const { slugOrId } = useParams<{ slugOrId: string }>()
   const eventId = slugOrId
-  const { user } = useAuth()
   const [event, setEvent] = useState<ShopEventWithShop | null>(null)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [prefsDialogOpen, setPrefsDialogOpen] = useState(false)
-
-  const onNeedPreferences = useCallback(() => setPrefsDialogOpen(true), [])
-  useCompletePendingAuthorFollow({ onNeedPreferences })
 
   useEffect(() => {
     if (!eventId) return
@@ -98,7 +85,7 @@ export function EventDetailPage() {
     state: event.shop.state,
   })
   const seoDate = formatEventSeoShortDate(event.starts_at, event.timezone)
-  const pageTitle = `${event.title} at ${event.shop.name} · ${seoDate} | Attyc`
+  const pageTitle = `${event.title} at ${event.shop.name} · ${seoDate} | aroundd`
   const description =
     event.description?.trim() ||
     `${SHOP_EVENT_TYPE_LABELS[event.event_type]} at ${event.shop.name} in ${event.shop.city ?? 'your city'}.`
@@ -141,10 +128,7 @@ export function EventDetailPage() {
         {people.length > 0 ? (
           <ul className="event-detail-people-list">
             {people.map((person) => (
-              <li key={person}>
-                <AuthorNameLink name={person} className="event-detail-person-name" />
-                <AuthorFollowButton displayName={person} compact />
-              </li>
+              <li key={person}>{person}</li>
             ))}
           </ul>
         ) : null}
@@ -153,7 +137,16 @@ export function EventDetailPage() {
         </p>
         <p className="event-detail-meta">
           {SHOP_EVENT_TYPE_LABELS[event.event_type]}
-          {priceLabel ? ` · ${priceLabel}` : ''}
+          {priceLabel === 'Free' ? (
+            <>
+              {' · '}
+              <span className="badge">Free</span>
+            </>
+          ) : priceLabel ? (
+            ` · ${priceLabel}`
+          ) : (
+            ''
+          )}
         </p>
 
         {event.description?.trim() ? (
@@ -164,16 +157,14 @@ export function EventDetailPage() {
           <h2 className="event-detail-shop-heading">At {event.shop.name}</h2>
           <p>{address}</p>
           <p>
-            <Link to={`/shops/${event.shop.id}`}>{event.shop.name}</Link>
+            <Link to={`/places/${event.shop.id}`}>{event.shop.name}</Link>
           </p>
           <p>
-            <a
-              href={googleMapsDirectionsUrl(address)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Directions
-            </a>
+            <OpenInGoogleMapsLink
+              name={event.shop.name}
+              address={address}
+              googlePlaceId={event.shop.google_place_id}
+            />
           </p>
         </div>
 
@@ -210,14 +201,6 @@ export function EventDetailPage() {
       </div>
 
       {error ? <LiveAlert message={error} /> : null}
-
-      {prefsDialogOpen && user ? (
-        <AlertPreferencesDialog
-          userId={user.id}
-          onClose={() => setPrefsDialogOpen(false)}
-          onSaved={() => setPrefsDialogOpen(false)}
-        />
-      ) : null}
     </section>
   )
 }

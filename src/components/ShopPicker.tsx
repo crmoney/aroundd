@@ -16,7 +16,7 @@ function formatShopChipLabel(shop: ShopTagOption): string {
 export function ShopPicker({
   selectedShop,
   onSelect,
-  placeholder = 'Search shops by name or city',
+  placeholder = 'Search places by name or city',
 }: ShopPickerProps) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<ShopTagOption[]>([])
@@ -59,7 +59,7 @@ export function ShopPicker({
         console.error('Shop search failed:', err)
         setResults([])
         setOpen(false)
-        setError('Shop search failed')
+        setError('Place search failed')
       } finally {
         setLoading(false)
       }
@@ -148,10 +148,10 @@ export function ShopPicker({
               ))}
             </ul>
           ) : null}
-          {showEmpty ? <p className="shop-picker-empty">No matching shops</p> : null}
+          {showEmpty ? <p className="shop-picker-empty">No matching places</p> : null}
         </div>
       )}
-      <LiveStatus message={loading ? 'Searching shops…' : null} />
+      <LiveStatus message={loading ? 'Searching places…' : null} />
       <LiveAlert message={error} />
     </div>
   )

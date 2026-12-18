@@ -40,7 +40,7 @@ export function ShareEventButton({ eventId, title, shopName }: ShareEventButtonP
     try {
       await navigator.share({
         title,
-        text: `${title} at ${shopName} on Attyc`,
+        text: `${title} at ${shopName} on aroundd`,
         url: eventUrl,
       })
     } catch (err) {

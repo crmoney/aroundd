@@ -92,7 +92,7 @@ export function ResetPasswordPage() {
 
       <div className="auth-prompt">
         <h2>Set a new password</h2>
-        <p className="form-help">Choose a new password for your Attyc account.</p>
+        <p className="form-help">Choose a new password for your aroundd account.</p>
 
         <form className="stack-form" onSubmit={handleSubmit}>
           <label className="field">

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
+import { isAdminEmail } from '../lib/admin'
 import { useAuth } from '../lib/auth'
-import { NotificationBell } from './NotificationBell'
-import { NavProfileMenu } from './NavProfileMenu'
+import { TOWNS } from '../lib/towns'
 
 const linkClassName = ({ isActive }: { isActive: boolean }) =>
   isActive ? 'nav-link nav-link-active' : 'nav-link'
@@ -11,6 +11,7 @@ export function Navigation() {
   const { user, loading, signOut } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
+  const isAdmin = isAdminEmail(user?.email)
 
   useEffect(() => {
     setMenuOpen(false)
@@ -37,7 +38,7 @@ export function Navigation() {
   return (
     <nav className={`navigation ${menuOpen ? 'navigation-open' : ''}`}>
       <NavLink to="/" className="brand" onClick={closeMenu}>
-        <img src="/attyc logo.png" alt="Attyc" className="brand-logo" />
+        aroundd
       </NavLink>
 
       <button
@@ -54,47 +55,33 @@ export function Navigation() {
       </button>
 
       <div id="site-nav-menu" className="nav-links">
-        <NavLink to="/shops" className={linkClassName} onClick={closeMenu}>
-          Shops
-        </NavLink>
+        {TOWNS.map((town) => (
+          <NavLink key={town.slug} to={`/${town.slug}`} className={linkClassName} onClick={closeMenu}>
+            {town.name}
+          </NavLink>
+        ))}
         <NavLink to="/events" className={linkClassName} onClick={closeMenu}>
           Events
         </NavLink>
-        {!loading && user ? (
-          <NavLink to="/passport" className={linkClassName} onClick={closeMenu}>
-            Passport
-          </NavLink>
+        {isAdmin ? (
+          <>
+            <NavLink to="/places/add" className={linkClassName} onClick={closeMenu}>
+              Add a place
+            </NavLink>
+            <NavLink to="/admin/events" className={linkClassName} onClick={closeMenu}>
+              Admin
+            </NavLink>
+          </>
         ) : null}
 
         {!loading && user ? (
-          <>
-            <div className="nav-account-cluster nav-account-cluster--desktop">
-              <NotificationBell />
-              <NavProfileMenu
-                userId={user.id}
-                onNavigate={closeMenu}
-                onSignOut={handleSignOut}
-              />
-            </div>
-            <div className="nav-account-cluster nav-account-cluster--mobile">
-              <NotificationBell />
-              <NavProfileMenu
-                userId={user.id}
-                variant="drawer"
-                onNavigate={closeMenu}
-                onSignOut={handleSignOut}
-              />
-            </div>
-          </>
+          <button type="button" className="button button-secondary" onClick={handleSignOut}>
+            Sign out
+          </button>
         ) : !loading ? (
-          <div className="nav-auth-buttons">
-            <NavLink to="/sign-in" className="button button-secondary" onClick={closeMenu}>
-              Sign in
-            </NavLink>
-            <NavLink to="/sign-in?mode=sign-up" className="button" onClick={closeMenu}>
-              Join free
-            </NavLink>
-          </div>
+          <NavLink to="/sign-in" className="button button-secondary" onClick={closeMenu}>
+            Sign in
+          </NavLink>
         ) : null}
       </div>
     </nav>

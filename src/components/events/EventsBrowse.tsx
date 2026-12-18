@@ -20,7 +20,6 @@ import {
 } from '../../lib/eventCity'
 import { fetchVisitorGeo, NEARBY_EVENTS_RADIUS_MILES } from '../../lib/geo'
 import { getMetroAreaBySlug, findMetroAreaContaining } from '../../lib/metroAreas'
-import { authorSlug } from '../../lib/authorNormalize'
 import {
   findEventCitiesForLegacySlug,
   getPublicEvents,
@@ -281,7 +280,7 @@ export function EventsBrowse({ citySlug, areaSlug }: EventsBrowseProps) {
     void getPublishedEventCountForCitySlug(citySlug).then((count) => {
       if (count > 0) {
         console.warn(
-          `[attyc events] City page /events/${citySlug} loaded 0 events but picker count is ${count}.`,
+          `[aroundd events] City page /events/${citySlug} loaded 0 events but picker count is ${count}.`,
         )
       }
     })
@@ -474,19 +473,7 @@ export function EventsBrowse({ citySlug, areaSlug }: EventsBrowseProps) {
   const heading = useMemo(() => {
     if (!scope || scope.type === 'picker') return 'Pick a city'
     if (scope.type === 'person') {
-      const slug = authorSlug(scope.name)
-      return (
-        <>
-          Events with{' '}
-          {slug ? (
-            <Link to={`/authors/${slug}`} className="events-person-author-link">
-              {scope.name}
-            </Link>
-          ) : (
-            scope.name
-          )}
-        </>
-      )
+      return <>Events with {scope.name}</>
     }
     const changeControl =
       !citySlug && !areaSlug ? (
@@ -532,12 +519,12 @@ export function EventsBrowse({ citySlug, areaSlug }: EventsBrowseProps) {
 
   const pageTitle = useMemo(() => {
     if (areaSlug && scope?.type === 'area') {
-      return `Bookstore & record shop events in ${scope.label} this week | Attyc`
+      return `Events in ${scope.label} this week | aroundd`
     }
     if (citySlug) {
-      return `Bookstore & record shop events in ${eventCityLabelFromSlug(citySlug)} this week | Attyc`
+      return `Events in ${eventCityLabelFromSlug(citySlug)} this week | aroundd`
     }
-    return 'Events | Attyc'
+    return 'Events | aroundd'
   }, [areaSlug, citySlug, scope])
 
   const canonicalPath = areaSlug
@@ -552,8 +539,8 @@ export function EventsBrowse({ citySlug, areaSlug }: EventsBrowseProps) {
         title={pageTitle}
         description={
           scope?.type === 'area'
-            ? `Upcoming readings, signings, and book clubs at indie shops in ${scope.label}.`
-            : 'Upcoming readings, signings, and book clubs at independent bookstores and record shops.'
+            ? `Upcoming events in ${scope.label}.`
+            : 'Upcoming events around town.'
         }
         path={canonicalPath}
       />
@@ -580,9 +567,9 @@ export function EventsBrowse({ citySlug, areaSlug }: EventsBrowseProps) {
       ) : null}
 
       {isPicker ? (
-        <p className="lead">Choose a city or area to see upcoming events at indie shops.</p>
+        <p className="lead">Choose a city or area to see upcoming events.</p>
       ) : (
-        <p className="lead">Readings, signings, clubs, and in-store happenings.</p>
+        <p className="lead">Gatherings and things happening around town.</p>
       )}
 
       {!legacyCityChoices && (!isPicker || baseFilters.personName) ? (
@@ -659,7 +646,7 @@ export function EventsBrowse({ citySlug, areaSlug }: EventsBrowseProps) {
             yet.
           </p>
           <p>
-            Know of one? Email <a href="mailto:hello@attyc.co">hello@attyc.co</a>.
+            Know of one? Email <a href="mailto:hello@createmoney.co">hello@createmoney.co</a>.
           </p>
         </div>
       ) : null}
@@ -698,7 +685,7 @@ export function EventsBrowse({ citySlug, areaSlug }: EventsBrowseProps) {
 
       {baseFilters.shopId ? (
         <p className="events-shop-filter-note">
-          Showing events for one shop. <Link to="/events">See all events</Link>
+          Showing events for one place. <Link to="/events">See all events</Link>
         </p>
       ) : null}
     </section>

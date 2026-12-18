@@ -1,5 +1,3 @@
-import type { ContentReportType } from '../types/database'
-
 export function getGaMeasurementId(): string | undefined {
   const id = import.meta.env.VITE_GA_MEASUREMENT_ID?.trim()
   return id || undefined
@@ -36,73 +34,15 @@ export function trackPageView(path: string): void {
   })
 }
 
-export function trackSignUp(): void {
-  trackEvent('sign_up')
+export function trackPlaceAdded(placeId: string): void {
+  trackEvent('place_added', { place_id: placeId })
 }
 
-export function trackShopAdded(shopType: string, inventory: string): void {
-  trackEvent('shop_added', { shop_type: shopType, inventory })
-}
-
-export function trackReviewSubmitted(shopId: string): void {
-  trackEvent('review_submitted', { shop_id: shopId })
-}
-
-export function trackReviewEdited(shopId: string): void {
-  trackEvent('review_edited', { shop_id: shopId })
-}
-
-export function trackSearchPerformed(params: {
-  search_type: 'text' | 'location'
-  has_results: boolean
-}): void {
-  trackEvent('search_performed', params)
-}
-
-export function trackShopShared(params: {
-  shop_id: string
+export function trackPlaceShared(params: {
+  place_id: string
   method: 'native_share' | 'copy_link'
 }): void {
-  trackEvent('shop_shared', params)
-}
-
-export function trackShopClosureReported(shopId: string): void {
-  trackEvent('shop_closure_reported', { shop_id: shopId })
-}
-
-export function trackCommentPosted(shopId: string): void {
-  trackEvent('comment_posted', { shop_id: shopId })
-}
-
-export function trackContentReported(params: {
-  content_type: ContentReportType
-  shop_id: string | null
-}): void {
-  trackEvent('content_reported', {
-    content_type: params.content_type,
-    shop_id: params.shop_id ?? undefined,
-  })
-}
-
-export function trackVisitLogged(shopId: string, shopType: string): void {
-  trackEvent('visit_logged', { shop_id: shopId, shop_type: shopType })
-}
-
-export function trackShopSaved(shopId: string, shopType: string): void {
-  trackEvent('shop_saved', { shop_id: shopId, shop_type: shopType })
-}
-
-export function trackJournalSaved(params: {
-  has_photo: boolean
-  has_best_find: boolean
-}): void {
-  trackEvent('journal_saved', params)
-}
-
-export function trackDrawingSaved(params: {
-  stroke_count_bucket: '1-10' | '11-50' | '51+'
-}): void {
-  trackEvent('drawing_saved', params)
+  trackEvent('place_shared', params)
 }
 
 export function trackEventView(params: { event_type: string }): void {
@@ -114,16 +54,4 @@ export function trackEventOutboundClick(params: {
   has_people: boolean
 }): void {
   trackEvent('event_outbound_click', params)
-}
-
-export function trackAuthorFollow(): void {
-  trackEvent('author_follow')
-}
-
-export function trackAuthorUnfollow(): void {
-  trackEvent('author_unfollow')
-}
-
-export function trackAuthorPageView(): void {
-  trackEvent('author_page_view')
 }

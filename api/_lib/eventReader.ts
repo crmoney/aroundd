@@ -25,7 +25,7 @@ export const MAX_NEW_DETAIL_PAGES_PER_RUN = 10
 /** Nightly sync: detail fetches for new (not yet in DB) events only. */
 export const MAX_SYNC_NEW_EVENT_DETAIL_FETCHES = 15
 
-export const USER_AGENT = 'Mozilla/5.0 (compatible; AttycBot/1.0; +https://attyc.co)'
+export const USER_AGENT = 'Mozilla/5.0 (compatible; arounddBot/1.0)'
 export const MAX_URL_LENGTH = 500
 export const MAX_REDIRECTS = 3
 export const FETCH_TIMEOUT_MS = 8_000
@@ -80,7 +80,7 @@ type AgentRules = {
 
 type ParsedRobots = {
   star: AgentRules
-  attycBot: AgentRules
+  arounddBot: AgentRules
 }
 
 function isBlockedIpAddress(ip: string): boolean {
@@ -232,14 +232,14 @@ export async function fetchUrlContent(
 
 async function fetchAndParseRobots(origin: string): Promise<ParsedRobots> {
   const emptyRules = (): AgentRules => ({ disallow: [], allow: [] })
-  const parsed: ParsedRobots = { star: emptyRules(), attycBot: emptyRules() }
+  const parsed: ParsedRobots = { star: emptyRules(), arounddBot: emptyRules() }
   try {
     const robotsUrl = new URL('/robots.txt', origin)
     const { body } = await fetchUrlContent(
       robotsUrl,
       'text/plain,text/html,application/xhtml+xml',
     )
-    let agent: 'star' | 'attycBot' | null = null
+    let agent: 'star' | 'arounddBot' | null = null
     for (const line of body.split('\n')) {
       const trimmed = line.split('#')[0]?.trim() ?? ''
       if (!trimmed) continue
@@ -247,7 +247,7 @@ async function fetchAndParseRobots(origin: string): Promise<ParsedRobots> {
       if (agentMatch) {
         const name = agentMatch[1].trim().toLowerCase()
         if (name === '*') agent = 'star'
-        else if (name === 'attycbot' || USER_AGENT.toLowerCase().includes(name)) agent = 'attycBot'
+        else if (name === 'arounddbot' || USER_AGENT.toLowerCase().includes(name)) agent = 'arounddBot'
         else agent = null
         continue
       }
@@ -282,8 +282,8 @@ function longestMatchingRule(pathname: string, rules: string[]): string | null {
 }
 
 function isDisallowed(pathname: string, rules: ParsedRobots): boolean {
-  const disallow = [...rules.star.disallow, ...rules.attycBot.disallow]
-  const allow = [...rules.star.allow, ...rules.attycBot.allow]
+  const disallow = [...rules.star.disallow, ...rules.arounddBot.disallow]
+  const allow = [...rules.star.allow, ...rules.arounddBot.allow]
   const matchedDisallow = longestMatchingRule(pathname, disallow)
   const matchedAllow = longestMatchingRule(pathname, allow)
   if (matchedAllow !== null && (matchedDisallow === null || matchedAllow.length >= matchedDisallow.length)) {

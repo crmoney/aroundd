@@ -16,12 +16,11 @@ import { formatRelativeTime } from '../lib/formatRelative'
 import { supabase } from '../lib/supabase'
 import type { ShopEventSourceWithShop } from '../lib/eventTypes'
 import type { ShopTagOption } from '../lib/shops'
-
-const ADMIN_EMAIL = 'hello@createmoney.co'
+import { isAdminEmail } from '../lib/admin'
 
 export function AdminEventSourcesPage() {
   const { user, loading: authLoading } = useAuth()
-  const authorized = user?.email === ADMIN_EMAIL
+  const authorized = isAdminEmail(user?.email)
 
   const [sources, setSources] = useState<ShopEventSourceWithShop[]>([])
   const [loading, setLoading] = useState(false)
@@ -53,7 +52,7 @@ export function AdminEventSourcesPage() {
   async function handleAddSource(event: FormEvent) {
     event.preventDefault()
     if (!shop) {
-      setActionError('Choose a shop')
+      setActionError('Choose a place')
       return
     }
     const trimmedUrl = url.trim()
@@ -136,7 +135,7 @@ export function AdminEventSourcesPage() {
     <section className="page admin-event-sources-page">
       <AdminNav />
       <h1>Event sources</h1>
-      <p className="lead">URLs checked nightly for new events at each shop.</p>
+      <p className="lead">URLs checked nightly for new events at each place.</p>
 
       {loading ? <LiveStatus message="Loading sources…" /> : null}
       {error ? <LiveAlert message={error} /> : null}
@@ -151,7 +150,7 @@ export function AdminEventSourcesPage() {
       <form className="admin-event-source-form stack-form" onSubmit={handleAddSource}>
         <h2>Add source</h2>
         <label className="field">
-          <span>Shop</span>
+          <span>Place</span>
           <ShopPicker selectedShop={shop} onSelect={setShop} />
         </label>
         <label className="field">
@@ -174,7 +173,7 @@ export function AdminEventSourcesPage() {
         <table className="admin-event-sources-table">
           <thead>
             <tr>
-              <th>Shop</th>
+              <th>Place</th>
               <th>URL</th>
               <th>Active</th>
               <th>Last checked</th>

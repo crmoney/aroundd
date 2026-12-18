@@ -4,20 +4,20 @@ export function PrivacyPage() {
   return (
     <section className="page legal-page">
       <PageMeta
-        title="Privacy Policy | Attyc"
-        description="How Attyc collects, uses, and protects your information when you browse shops, create an account, or submit reviews."
+        title="Privacy Policy | aroundd"
+        description="How aroundd collects, uses, and protects your information when you browse shops, create an account, or submit reviews."
         path="/privacy"
       />
       <h1>Privacy Policy</h1>
       <p className="legal-updated">Last updated: September 25, 2026</p>
       <p className="lead">
-        Attyc is operated by Create Money LLC (&quot;we,&quot; &quot;us,&quot; or
-        &quot;our&quot;), doing business as Attyc. This Privacy Policy explains how we
+        aroundd is operated by Create Money LLC (&quot;we,&quot; &quot;us,&quot; or
+        &quot;our&quot;), doing business as aroundd. This Privacy Policy explains how we
         collect, use, and protect information when you use our website and services.
       </p>
       <p className="legal-contact-note">
         For privacy questions, contact us at{' '}
-        <a href="mailto:hello@attyc.co">hello@attyc.co</a>.
+        <a href="mailto:hello@createmoney.co">hello@createmoney.co</a>.
       </p>
 
       <div className="legal-sections">
@@ -61,7 +61,7 @@ export function PrivacyPage() {
           <h2>Photos You Upload</h2>
           <p>
             Photos attached to reviews are public and may appear on shop pages, in search
-            results, and elsewhere on Attyc. Before we store a photo, we resize it and
+            results, and elsewhere on aroundd. Before we store a photo, we resize it and
             re-encode it in a standard image format, which removes embedded metadata such
             as GPS location and camera details.
           </p>
@@ -76,7 +76,7 @@ export function PrivacyPage() {
           <h2>How We Use Information</h2>
           <p>We use collected information to:</p>
           <ul>
-            <li>Provide, maintain, and improve Attyc</li>
+            <li>Provide, maintain, and improve aroundd</li>
             <li>Display shop listings, reviews, and community ratings</li>
             <li>Authenticate users and prevent abuse</li>
             <li>Respond to support requests and communicate with you</li>
@@ -89,7 +89,7 @@ export function PrivacyPage() {
           <p>
             We use cookies and similar technologies (including browser local storage) to
             keep the site working and to support core features. We also use Google Analytics
-            to understand how visitors use Attyc — such as which pages are viewed and how
+            to understand how visitors use aroundd — such as which pages are viewed and how
             the site is navigated. Google Analytics uses cookies and similar technologies to
             collect this information. You can opt out of Google Analytics tracking using
             Google&apos;s browser opt-out tool, or by adjusting your browser&apos;s cookie and
@@ -111,7 +111,7 @@ export function PrivacyPage() {
         <section>
           <h2>Author follows &amp; alert emails</h2>
           <p>
-            If you follow authors on Attyc, that list is private to your account — other
+            If you follow authors on aroundd, that list is private to your account — other
             visitors cannot see who you follow. To send nearby event alerts, we store a
             city-level area you choose (label and approximate coordinates), an optional
             radius, and whether email alerts are turned on. We only send author alert
@@ -125,7 +125,7 @@ export function PrivacyPage() {
           <h2>How We Share Information</h2>
           <p>
             We do not sell your personal information. We may share information with service
-            providers who help us operate Attyc—including our authentication and database
+            providers who help us operate aroundd—including our authentication and database
             provider, our hosting provider, our mapping provider, and our analytics
             provider—when required by law, or to protect the rights and safety of our
             users and the public.
@@ -151,7 +151,7 @@ export function PrivacyPage() {
             You can choose not to create an account, though some features require sign-in.
             You may also disable location access in your browser. To request access,
             correction, or deletion of your personal information, email{' '}
-            <a href="mailto:hello@attyc.co">hello@attyc.co</a>.
+            <a href="mailto:hello@createmoney.co">hello@createmoney.co</a>.
           </p>
         </section>
 
@@ -167,7 +167,7 @@ export function PrivacyPage() {
         <section>
           <h2>Children&apos;s Privacy</h2>
           <p>
-            Attyc is not directed to children under 13, and we do not knowingly collect
+            aroundd is not directed to children under 13, and we do not knowingly collect
             personal information from children under 13. If you believe we have collected
             such information, please contact us.
           </p>
@@ -178,7 +178,7 @@ export function PrivacyPage() {
           <p>
             We may update this Privacy Policy from time to time. If we make material changes,
             we will update the &quot;Last updated&quot; date at the top of this page.
-            Continued use of Attyc after changes are posted means you accept the updated
+            Continued use of aroundd after changes are posted means you accept the updated
             policy.
           </p>
         </section>
@@ -188,9 +188,9 @@ export function PrivacyPage() {
           <p>
             Create Money LLC
             <br />
-            Doing business as Attyc
+            Doing business as aroundd
             <br />
-            <a href="mailto:hello@attyc.co">hello@attyc.co</a>
+            <a href="mailto:hello@createmoney.co">hello@createmoney.co</a>
           </p>
         </section>
       </div>

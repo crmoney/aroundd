@@ -1,26 +1,25 @@
-const DEFAULT_SITE_URL = 'https://attyc.co'
+export const SITE_NAME = 'aroundd'
 
-export const SITE_NAME = 'Attyc'
-
-export const DEFAULT_TITLE = 'Attyc — Indie bookstores, record shops & their events'
-
-export const DEFAULT_OG_IMAGE = '/images/attyc-home-page.jpg'
+export const DEFAULT_TITLE = 'aroundd — places and events in your town'
 
 export const DEFAULT_DESCRIPTION =
-  'Find readings, signings, and book clubs at independent bookstores and record shops — mapped and reviewed by Attycans.'
+  'aroundd is a local town hub for places and events, starting with Savannah, Charleston, and Hilton Head.'
 
 export function getSiteUrl(): string {
   const fromEnv = import.meta.env.VITE_SITE_URL?.trim()
   if (fromEnv) {
     return fromEnv.replace(/\/+$/, '')
   }
-  return DEFAULT_SITE_URL
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin
+  }
+  return ''
 }
 
 export function absoluteUrl(path = ''): string {
   const base = getSiteUrl()
   if (!path || path === '/') {
-    return `${base}/`
+    return base ? `${base}/` : '/'
   }
   const normalizedPath = path.startsWith('/') ? path : `/${path}`
   return `${base}${normalizedPath}`

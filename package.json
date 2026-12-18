@@ -1,5 +1,5 @@
 {
-  "name": "attyc",
+  "name": "aroundd",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -8,8 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/generate-home-hero-images.mjs && node scripts/generate-blog-sitemap-manifest.mjs && tsc -b && vite build",
-    "build:hero-images": "node scripts/generate-home-hero-images.mjs",
+    "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
     "test:event-reader": "tsx scripts/test-event-reader.mjs",

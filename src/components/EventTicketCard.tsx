@@ -1,6 +1,5 @@
 import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
-import { AuthorNameLink } from './authors/AuthorNameLink'
 import {
   formatEventCardDateTime,
   formatEventListTime,
@@ -37,7 +36,7 @@ export function EventTicketCard({
   const metaParts = [
     formatEventCardDateTime(event.starts_at, event.timezone),
     SHOP_EVENT_TYPE_LABELS[event.event_type],
-    priceLabel,
+    priceLabel === 'Free' ? null : priceLabel,
   ].filter((part): part is string => Boolean(part))
   const showPeople = variant === 'full' && shouldShowEventPeopleLine(event.title, people)
   const staticCard = className?.includes('event-ticket-card-static')
@@ -92,7 +91,7 @@ export function EventTicketCard({
             {people.map((person, index) => (
               <Fragment key={person}>
                 {index > 0 ? ', ' : null}
-                <AuthorNameLink name={person} className="event-ticket-person-link" />
+                <span>{person}</span>
               </Fragment>
             ))}
           </p>
@@ -106,7 +105,7 @@ export function EventTicketCard({
               ) : null}
             </>
           ) : (
-            <Link to={`/shops/${event.shop.id}`} className="event-ticket-shop-link">
+            <Link to={`/places/${event.shop.id}`} className="event-ticket-shop-link">
               <span>{event.shop.name}</span>
               {location ? (
                 <span className="event-ticket-shop-location"> · {location}</span>
@@ -126,6 +125,17 @@ export function EventTicketCard({
               <span>{part}</span>
             </Fragment>
           ))}
+          {priceLabel === 'Free' ? (
+            <>
+              {metaParts.length > 0 ? (
+                <span className="event-ticket-meta-sep" aria-hidden="true">
+                  {' '}
+                  ·{' '}
+                </span>
+              ) : null}
+              <span className="badge">Free</span>
+            </>
+          ) : null}
         </p>
       </div>
       {cancelled ? (

@@ -38,8 +38,7 @@ import {
 } from '../lib/eventImport'
 import { supabase } from '../lib/supabase'
 import type { ShopTagOption } from '../lib/shops'
-
-const ADMIN_EMAIL = 'hello@createmoney.co'
+import { isAdminEmail } from '../lib/admin'
 const DESCRIPTION_MAX = 1000
 
 type FormMode =
@@ -111,7 +110,7 @@ function formFromEvent(event: ShopEventWithShop, omitDate = false): FormState {
 }
 
 function buildInput(form: FormState): ShopEventInput {
-  if (!form.shop) throw new Error('Choose a shop')
+  if (!form.shop) throw new Error('Choose a place')
   if (!form.date || !form.startTime) throw new Error('Date and start time are required')
   if (!form.title.trim()) throw new Error('Title is required')
 
@@ -152,7 +151,7 @@ function buildInput(form: FormState): ShopEventInput {
 
 export function AdminEventsPage() {
   const { user, loading: authLoading } = useAuth()
-  const authorized = user?.email === ADMIN_EMAIL
+  const authorized = isAdminEmail(user?.email)
 
   const [events, setEvents] = useState<ShopEventWithShop[]>([])
   const [loading, setLoading] = useState(false)
@@ -379,7 +378,7 @@ export function AdminEventsPage() {
     <section className="page admin-events-page">
       <AdminNav />
       <div className="admin-events-header">
-        <h1>Shop events</h1>
+        <h1>Events</h1>
         <button type="button" className="button" onClick={openCreate}>
           Add event
         </button>
@@ -447,7 +446,7 @@ export function AdminEventsPage() {
                     </p>
                   ) : importSummary.locationHint ? (
                     <p className="form-help">
-                      Location from page: {importSummary.locationHint} — pick a shop below
+                      Location from page: {importSummary.locationHint} — pick a place below
                     </p>
                   ) : null}
                   <p className="form-help">
@@ -462,7 +461,7 @@ export function AdminEventsPage() {
           ) : null}
 
           <label className="field">
-            <span>Shop</span>
+            <span>Place</span>
             <ShopPicker
             selectedShop={form.shop}
             onSelect={(shop) => {
@@ -590,7 +589,7 @@ export function AdminEventsPage() {
               onChange={(event) => setForm({ ...form, description: event.target.value })}
             />
             <span className="form-help">
-              In your own words. Don&apos;t paste the shop&apos;s description.
+              In your own words. Don&apos;t paste the place&apos;s description.
             </span>
           </label>
 
@@ -699,7 +698,7 @@ function AdminEventsTable({
             <tr>
               <th>When</th>
               <th>Title</th>
-              <th>Shop</th>
+              <th>Place</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>

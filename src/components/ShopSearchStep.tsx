@@ -9,13 +9,11 @@ import { LiveAlert, LiveStatus } from './LiveMessage'
 type ShopSearchStepProps = {
   initialQuery?: string
   onSelect: (suggestion: PlaceSuggestion) => void
-  onManualFallback: () => void
 }
 
 export function ShopSearchStep({
   initialQuery = '',
   onSelect,
-  onManualFallback,
 }: ShopSearchStepProps) {
   const [query, setQuery] = useState(initialQuery)
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([])
@@ -76,12 +74,12 @@ export function ShopSearchStep({
   return (
     <div className="shop-search-step">
       <label className="field">
-        <span>Search for a shop</span>
+        <span>Search for a place</span>
         <div className="autocomplete" ref={containerRef}>
           <input
             type="search"
             value={query}
-            placeholder="Start typing a shop name or address…"
+            placeholder="Start typing a name or address…"
             autoComplete="off"
             onChange={(event) => setQuery(event.target.value)}
             onFocus={() => {
@@ -111,10 +109,6 @@ export function ShopSearchStep({
 
       <LiveStatus message={loading ? 'Searching…' : null} />
       <LiveAlert message={error} />
-
-      <button type="button" className="text-button" onClick={onManualFallback}>
-        Can&apos;t find your shop? Add it manually
-      </button>
     </div>
   )
 }

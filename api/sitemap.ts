@@ -1,13 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import blogPosts from './blog-posts.json' with { type: 'json' }
-
-const DEFAULT_SITE_URL = 'https://attyc.co'
-
-type BlogPostManifestEntry = {
-  slug: string
-  date: string
-}
 
 type SitemapEntry = {
   loc: string
@@ -16,12 +8,17 @@ type SitemapEntry = {
   priority?: number
 }
 
-function getSiteUrl(): string {
+function getSiteUrl(req: VercelRequest): string {
   const fromEnv = process.env.VITE_SITE_URL?.trim() || process.env.SITE_URL?.trim()
-  if (fromEnv) {
-    return fromEnv.replace(/\/+$/, '')
-  }
-  return DEFAULT_SITE_URL
+  if (fromEnv) return fromEnv.replace(/\/+$/, '')
+  const hostHeader = req.headers.host
+  const host = Array.isArray(hostHeader) ? hostHeader[0] : hostHeader
+  if (!host) return ''
+  const protoHeader = req.headers['x-forwarded-proto']
+  const proto =
+    (Array.isArray(protoHeader) ? protoHeader[0] : protoHeader) ||
+    (host.startsWith('localhost') ? 'http' : 'https')
+  return `${proto}://${host}`
 }
 
 function normalizeSupabaseUrl(url: string): string {
@@ -58,19 +55,7 @@ function buildSitemapXml(entries: SitemapEntry[]): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`
 }
 
-function getBlogEntries(): SitemapEntry[] {
-  const siteUrl = getSiteUrl()
-
-  const posts = blogPosts as BlogPostManifestEntry[]
-  return posts.map((post) => ({
-    loc: `${siteUrl}/blog/${post.slug}`,
-    lastmod: post.date,
-    changefreq: 'monthly' as const,
-    priority: 0.7,
-  }))
-}
-
-async function getUpcomingEventEntries(): Promise<SitemapEntry[]> {
+async function getUpcomingEventEntries(req: VercelRequest): Promise<SitemapEntry[]> {
   const supabaseUrl = process.env.VITE_SUPABASE_URL
   const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY
 
@@ -79,7 +64,7 @@ async function getUpcomingEventEntries(): Promise<SitemapEntry[]> {
   }
 
   const supabase = createClient(normalizeSupabaseUrl(supabaseUrl), supabaseAnonKey)
-  const siteUrl = getSiteUrl()
+  const siteUrl = getSiteUrl(req)
   const cutoff = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString()
   const now = Date.now()
 
@@ -152,7 +137,7 @@ const METRO_AREAS_SITEMAP = [
   { slug: 'charleston', lat: 32.7765, lng: -79.9311, radiusMiles: 25 },
 ] as const
 
-async function getEventAreaPageEntries(): Promise<SitemapEntry[]> {
+async function getEventAreaPageEntries(req: VercelRequest): Promise<SitemapEntry[]> {
   const supabaseUrl = process.env.VITE_SUPABASE_URL
   const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY
 
@@ -161,7 +146,7 @@ async function getEventAreaPageEntries(): Promise<SitemapEntry[]> {
   }
 
   const supabase = createClient(normalizeSupabaseUrl(supabaseUrl), supabaseAnonKey)
-  const siteUrl = getSiteUrl()
+  const siteUrl = getSiteUrl(req)
   const cutoff = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString()
   const end = new Date()
   end.setDate(end.getDate() + 30)
@@ -194,7 +179,7 @@ async function getEventAreaPageEntries(): Promise<SitemapEntry[]> {
   return entries
 }
 
-async function getEventCityPageEntries(): Promise<SitemapEntry[]> {
+async function getEventCityPageEntries(req: VercelRequest): Promise<SitemapEntry[]> {
   const supabaseUrl = process.env.VITE_SUPABASE_URL
   const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY
 
@@ -203,7 +188,7 @@ async function getEventCityPageEntries(): Promise<SitemapEntry[]> {
   }
 
   const supabase = createClient(normalizeSupabaseUrl(supabaseUrl), supabaseAnonKey)
-  const siteUrl = getSiteUrl()
+  const siteUrl = getSiteUrl(req)
   const cutoff = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString()
   const end = new Date()
   end.setDate(end.getDate() + 30)
@@ -243,23 +228,7 @@ async function getEventCityPageEntries(): Promise<SitemapEntry[]> {
   }))
 }
 
-function authorKeyForSitemap(name: string): string {
-  return name
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[''.,]/g, '')
-    .replace(/[^\p{L}\p{N}\s]/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-function authorSlugForSitemap(name: string): string {
-  const key = authorKeyForSitemap(name)
-  return key ? key.replace(/\s+/g, '-') : ''
-}
-
-async function getAuthorPageEntries(): Promise<SitemapEntry[]> {
+async function getShopEntries(req: VercelRequest): Promise<SitemapEntry[]> {
   const supabaseUrl = process.env.VITE_SUPABASE_URL
   const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY
 
@@ -268,51 +237,7 @@ async function getAuthorPageEntries(): Promise<SitemapEntry[]> {
   }
 
   const supabase = createClient(normalizeSupabaseUrl(supabaseUrl), supabaseAnonKey)
-  const siteUrl = getSiteUrl()
-  const cutoff = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString()
-  const end = new Date()
-  end.setDate(end.getDate() + 90)
-  const today = new Date().toISOString().slice(0, 10)
-
-  const { data, error } = await supabase
-    .from('shop_events')
-    .select('people, shop:shops!inner(is_archived)')
-    .eq('status', 'published')
-    .gte('starts_at', cutoff)
-    .lte('starts_at', end.toISOString())
-
-  if (error) {
-    throw error
-  }
-
-  const slugs = new Set<string>()
-  for (const row of data ?? []) {
-    const shopRaw = row.shop as { is_archived?: boolean } | null
-    if (shopRaw?.is_archived) continue
-    for (const person of (row.people as string[]) ?? []) {
-      const slug = authorSlugForSitemap(person)
-      if (slug) slugs.add(slug)
-    }
-  }
-
-  return [...slugs].map((slug) => ({
-    loc: `${siteUrl}/authors/${slug}`,
-    lastmod: today,
-    changefreq: 'weekly' as const,
-    priority: 0.75,
-  }))
-}
-
-async function getShopEntries(): Promise<SitemapEntry[]> {
-  const supabaseUrl = process.env.VITE_SUPABASE_URL
-  const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    return []
-  }
-
-  const supabase = createClient(normalizeSupabaseUrl(supabaseUrl), supabaseAnonKey)
-  const siteUrl = getSiteUrl()
+  const siteUrl = getSiteUrl(req)
 
   const { data, error } = await supabase
     .from('shops')
@@ -327,41 +252,39 @@ async function getShopEntries(): Promise<SitemapEntry[]> {
   }
 
   return (data ?? []).map((shop) => ({
-    loc: `${siteUrl}/shops/${shop.id}`,
+    loc: `${siteUrl}/places/${shop.id}`,
     changefreq: 'weekly' as const,
     priority: 0.8,
   }))
 }
 
-export default async function handler(_req: VercelRequest, res: VercelResponse) {
+export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
-    const siteUrl = getSiteUrl()
+    const siteUrl = getSiteUrl(req)
     const today = new Date().toISOString().slice(0, 10)
 
-    // Passport routes (/passport, /passport/visits/*) are private and intentionally omitted.
-    const staticEntries: SitemapEntry[] = [
-      { loc: `${siteUrl}/`, lastmod: today, changefreq: 'weekly', priority: 1.0 },
-      { loc: `${siteUrl}/shops`, lastmod: today, changefreq: 'daily', priority: 0.9 },
-      { loc: `${siteUrl}/events`, lastmod: today, changefreq: 'daily', priority: 0.85 },
-      { loc: `${siteUrl}/shops/add`, lastmod: today, changefreq: 'monthly', priority: 0.6 },
-      { loc: `${siteUrl}/about`, lastmod: today, changefreq: 'monthly', priority: 0.7 },
-      { loc: `${siteUrl}/our-story`, lastmod: today, changefreq: 'yearly', priority: 0.6 },
-      { loc: `${siteUrl}/methodology`, lastmod: today, changefreq: 'monthly', priority: 0.7 },
-      { loc: `${siteUrl}/blog`, lastmod: today, changefreq: 'weekly', priority: 0.8 },
-      { loc: `${siteUrl}/privacy`, lastmod: today, changefreq: 'yearly', priority: 0.3 },
-      { loc: `${siteUrl}/terms`, lastmod: today, changefreq: 'yearly', priority: 0.3 },
-      { loc: `${siteUrl}/accessibility`, lastmod: today, changefreq: 'yearly', priority: 0.3 },
-    ]
+    const staticEntries: SitemapEntry[] = siteUrl
+      ? [
+          { loc: `${siteUrl}/`, lastmod: today, changefreq: 'weekly', priority: 1.0 },
+          { loc: `${siteUrl}/savannah-ga`, lastmod: today, changefreq: 'daily', priority: 0.9 },
+          { loc: `${siteUrl}/charleston-sc`, lastmod: today, changefreq: 'daily', priority: 0.9 },
+          { loc: `${siteUrl}/hilton-head-sc`, lastmod: today, changefreq: 'daily', priority: 0.9 },
+          { loc: `${siteUrl}/events`, lastmod: today, changefreq: 'daily', priority: 0.85 },
+          { loc: `${siteUrl}/privacy`, lastmod: today, changefreq: 'yearly', priority: 0.3 },
+          { loc: `${siteUrl}/terms`, lastmod: today, changefreq: 'yearly', priority: 0.3 },
+          { loc: `${siteUrl}/accessibility`, lastmod: today, changefreq: 'yearly', priority: 0.3 },
+        ]
+      : []
 
-    const [shopEntries, eventEntries, eventCityEntries, eventAreaEntries, authorEntries, blogEntries] =
-      await Promise.all([
-        getShopEntries(),
-        getUpcomingEventEntries(),
-        getEventCityPageEntries(),
-        getEventAreaPageEntries(),
-        getAuthorPageEntries(),
-        Promise.resolve(getBlogEntries()),
-      ])
+    const empty: SitemapEntry[] = []
+    const [shopEntries, eventEntries, eventCityEntries, eventAreaEntries] = siteUrl
+      ? await Promise.all([
+          getShopEntries(req),
+          getUpcomingEventEntries(req),
+          getEventCityPageEntries(req),
+          getEventAreaPageEntries(req),
+        ])
+      : [empty, empty, empty, empty]
 
     const xml = buildSitemapXml([
       ...staticEntries,
@@ -369,8 +292,6 @@ export default async function handler(_req: VercelRequest, res: VercelResponse) 
       ...eventEntries,
       ...eventCityEntries,
       ...eventAreaEntries,
-      ...authorEntries,
-      ...blogEntries,
     ])
 
     res.setHeader('Content-Type', 'application/xml; charset=utf-8')

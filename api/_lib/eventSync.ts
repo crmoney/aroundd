@@ -847,9 +847,15 @@ export async function sendSyncSummaryEmail(summary: SyncRunSummary): Promise<voi
     return
   }
 
+  const from = process.env.EMAIL_FROM?.trim()
+  if (!from) {
+    console.info('Event sync summary email skipped (no EMAIL_FROM)')
+    return
+  }
+
   const failed = summary.failedSources.length
-  const subject = `Attyc events: ${summary.added} new, ${failed} failed`
-  const siteUrl = process.env.SITE_URL?.trim() || process.env.VITE_SITE_URL?.trim() || 'https://attyc.co'
+  const subject = `aroundd events: ${summary.added} new, ${failed} failed`
+  const siteUrl = process.env.SITE_URL?.trim() || process.env.VITE_SITE_URL?.trim() || ''
   const body = [
     `Added: ${summary.added}`,
     `Updated: ${summary.updated}`,
@@ -857,8 +863,8 @@ export async function sendSyncSummaryEmail(summary: SyncRunSummary): Promise<voi
     `Skipped (wrong city): ${summary.skippedWrongCity}`,
     `Failed sources: ${failed}`,
     '',
-    `Admin events: ${siteUrl}/admin/events`,
-    `Event sources: ${siteUrl}/admin/event-sources`,
+    siteUrl ? `Admin events: ${siteUrl}/admin/events` : 'Admin events: /admin/events',
+    siteUrl ? `Event sources: ${siteUrl}/admin/event-sources` : 'Event sources: /admin/event-sources',
   ].join('\n')
 
   await fetch('https://api.resend.com/emails', {
@@ -868,7 +874,7 @@ export async function sendSyncSummaryEmail(summary: SyncRunSummary): Promise<voi
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: 'noreply@attyc.co',
+      from,
       to: ['hello@createmoney.co'],
       subject,
       text: body,

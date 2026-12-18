@@ -8,9 +8,6 @@ import {
   type ReactNode,
 } from 'react'
 import { supabase } from './supabase'
-import { trackSignUp } from './analytics'
-
-const PENDING_SIGN_UP_KEY = 'attyc_pending_sign_up'
 
 type AuthContextValue = {
   session: Session | null
@@ -34,15 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (event === 'SIGNED_IN' && nextSession?.user?.email) {
-        const pendingEmail = sessionStorage.getItem(PENDING_SIGN_UP_KEY)
-        if (pendingEmail && pendingEmail === nextSession.user.email) {
-          sessionStorage.removeItem(PENDING_SIGN_UP_KEY)
-          trackSignUp()
-        }
-      }
-
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession)
       setLoading(false)
     })

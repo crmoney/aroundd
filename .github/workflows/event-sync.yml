@@ -31,12 +31,3 @@ jobs:
           SYNC_TIME_BUDGET_SECONDS: '1200'
         run: npx tsx scripts/run-event-sync.ts
 
-      - name: Send author alert emails
-        if: always()
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          ALERTS_SECRET: ${{ secrets.ALERTS_SECRET }}
-          SITE_URL: https://attyc.co
-        run: npx tsx scripts/send-author-alerts.ts

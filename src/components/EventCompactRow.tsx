@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { AuthorNameLink } from './authors/AuthorNameLink'
 import { formatEventListTime } from '../lib/eventDateTime'
 import { formatEventPriceLabel } from '../lib/eventPrice'
 import { SHOP_EVENT_TYPE_LABELS } from '../lib/eventTypes'
@@ -39,7 +38,7 @@ function EventCompactRowInner({ event, showPeople }: EventCompactRowProps) {
               <span className="event-compact-meta-sep" aria-hidden="true">
                 {' · '}
               </span>
-              <span>{priceLabel}</span>
+              {priceLabel === 'Free' ? <span className="badge">Free</span> : <span>{priceLabel}</span>}
             </>
           ) : null}
         </p>
@@ -62,7 +61,7 @@ function EventCompactRowInner({ event, showPeople }: EventCompactRowProps) {
           {people.map((person, index) => (
             <span key={`${person}-${index}`}>
               {index > 0 ? ', ' : null}
-              <AuthorNameLink name={person} />
+              <span>{person}</span>
             </span>
           ))}
         </p>

@@ -1,5 +1,6 @@
 import { Helmet } from 'react-helmet-async'
 import { isEventPast } from '../lib/eventDateTime'
+import { absoluteUrl } from '../lib/site'
 import type { ShopEventWithShop } from '../lib/eventTypes'
 
 type EventStructuredDataProps = {
@@ -59,7 +60,7 @@ export function EventStructuredData({ event }: EventStructuredDataProps) {
     performer: performers.length > 0 ? performers : undefined,
     offers,
     description: event.description ?? undefined,
-    url: `https://attyc.co/events/${event.id}`,
+    url: absoluteUrl(`/events/${event.id}`),
   }
 
   return (

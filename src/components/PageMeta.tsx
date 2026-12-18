@@ -1,10 +1,5 @@
 import { Helmet } from 'react-helmet-async'
-import {
-  absoluteImageUrl,
-  absoluteUrl,
-  DEFAULT_OG_IMAGE,
-  SITE_NAME,
-} from '../lib/site'
+import { absoluteImageUrl, absoluteUrl, SITE_NAME } from '../lib/site'
 
 type PageMetaProps = {
   title: string
@@ -20,13 +15,13 @@ export function PageMeta({
   title,
   description,
   path = '/',
-  image = DEFAULT_OG_IMAGE,
+  image,
   type = 'website',
   noIndex = false,
   noFollow = false,
 }: PageMetaProps) {
   const url = absoluteUrl(path)
-  const imageUrl = absoluteImageUrl(image)
+  const imageUrl = image ? absoluteImageUrl(image) : null
 
   return (
     <Helmet>
@@ -36,15 +31,15 @@ export function PageMeta({
 
       <meta property="og:title" content={title} />
       <meta property="og:description" content={description} />
-      <meta property="og:image" content={imageUrl} />
+      {imageUrl ? <meta property="og:image" content={imageUrl} /> : null}
       <meta property="og:url" content={url} />
       <meta property="og:type" content={type} />
       <meta property="og:site_name" content={SITE_NAME} />
 
-      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:card" content={imageUrl ? 'summary_large_image' : 'summary'} />
       <meta name="twitter:title" content={title} />
       <meta name="twitter:description" content={description} />
-      <meta name="twitter:image" content={imageUrl} />
+      {imageUrl ? <meta name="twitter:image" content={imageUrl} /> : null}
 
       {noIndex || noFollow ? (
         <meta

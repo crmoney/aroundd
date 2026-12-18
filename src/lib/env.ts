@@ -1,11 +1,3 @@
-function requireEnv(name: keyof ImportMetaEnv): string {
-  const value = import.meta.env[name]
-  if (!value) {
-    throw new Error(`Missing required environment variable: ${name}`)
-  }
-  return value
-}
-
 function optionalEnv(name: keyof ImportMetaEnv): string | undefined {
   const value = import.meta.env[name]?.trim()
   return value || undefined
@@ -16,8 +8,17 @@ export function normalizeSupabaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, '').replace(/\/rest\/v1\/?$/, '')
 }
 
+const supabaseUrl = optionalEnv('VITE_SUPABASE_URL')
+const supabaseAnonKey = optionalEnv('VITE_SUPABASE_ANON_KEY')
+
 export const env = {
-  supabaseUrl: normalizeSupabaseUrl(requireEnv('VITE_SUPABASE_URL')),
-  supabaseAnonKey: requireEnv('VITE_SUPABASE_ANON_KEY'),
+  supabaseUrl: supabaseUrl ? normalizeSupabaseUrl(supabaseUrl) : '',
+  supabaseAnonKey: supabaseAnonKey ?? '',
   sentryDsn: optionalEnv('VITE_SENTRY_DSN'),
+}
+
+export function assertSupabaseConfigured(): void {
+  if (!env.supabaseUrl || !env.supabaseAnonKey) {
+    throw new Error('Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env.local')
+  }
 }

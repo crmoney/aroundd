@@ -5,7 +5,7 @@ import type { ParsedEventFact } from './eventReader.js'
 import { stripImportedEventTitle, validateConservativePersonName } from './eventNormalize.js'
 import { fetchWithHostPolicies } from './hostFetch.js'
 
-const USER_AGENT = 'Mozilla/5.0 (compatible; AttycBot/1.0; +https://attyc.co)'
+const USER_AGENT = 'Mozilla/5.0 (compatible; arounddBot/1.0)'
 
 export const BOOKMANAGER_API_ORIGIN = 'https://api.bookmanager.com'
 

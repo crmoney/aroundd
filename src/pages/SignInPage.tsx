@@ -2,14 +2,14 @@ import { useEffect } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AuthPrompt } from '../components/AuthPrompt'
 import { LiveStatus } from '../components/LiveMessage'
+import { PageMeta } from '../components/PageMeta'
 import { useAuth } from '../lib/auth'
 
 export function SignInPage() {
   const { user, loading } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const redirect = searchParams.get('redirect') ?? '/shops'
-  const initialMode = searchParams.get('mode') === 'sign-up' ? 'sign-up' : 'sign-in'
+  const redirect = searchParams.get('redirect') ?? '/'
 
   useEffect(() => {
     if (!loading && user) {
@@ -19,7 +19,7 @@ export function SignInPage() {
 
   if (loading) {
     return (
-      <section className="page sign-in-page">
+      <section className="page">
         <LiveStatus message="Checking sign-in status…" />
       </section>
     )
@@ -27,22 +27,24 @@ export function SignInPage() {
 
   if (user) {
     return (
-      <section className="page sign-in-page">
+      <section className="page">
         <LiveStatus message="Redirecting…" />
       </section>
     )
   }
 
   return (
-    <section className="page sign-in-page">
-      <Link to="/" className="back-link">
-        &larr; Back home
-      </Link>
-      <AuthPrompt
-        title="Sign in to Attyc"
-        description="Sign in or create an account to add shops and reviews."
-        initialMode={initialMode}
+    <section className="page">
+      <PageMeta
+        title="Sign in | aroundd"
+        description="Admin sign-in for aroundd."
+        path="/sign-in"
+        noIndex
       />
+      <Link to="/" className="back-link">
+        Home
+      </Link>
+      <AuthPrompt title="Sign in" description="Sign in to the admin account." />
     </section>
   )
 }

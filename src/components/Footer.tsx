@@ -1,4 +1,5 @@
 import { Link, NavLink } from 'react-router-dom'
+import { TOWNS } from '../lib/towns'
 
 const footerLinkClassName = ({ isActive }: { isActive: boolean }) =>
   isActive ? 'footer-link footer-link-active' : 'footer-link'
@@ -10,48 +11,25 @@ export function Footer() {
         <div className="site-footer-top">
           <div className="site-footer-brand">
             <Link to="/" className="site-footer-logo-link">
-              <img src="/attyc logo.png" alt="Attyc" className="brand-logo" />
+              aroundd
             </Link>
-            <p className="site-footer-tagline">Browse better.</p>
+            <p className="site-footer-tagline">Places and events, town by town.</p>
           </div>
 
           <div className="site-footer-links">
             <div className="site-footer-column">
-              <h2 className="site-footer-heading">Explore</h2>
+              <h2 className="site-footer-heading">Towns</h2>
               <ul className="site-footer-list">
-                <li>
-                  <NavLink to="/" end className={footerLinkClassName}>
-                    Home
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink to="/shops" className={footerLinkClassName}>
-                    Shops
-                  </NavLink>
-                </li>
+                {TOWNS.map((town) => (
+                  <li key={town.slug}>
+                    <NavLink to={`/${town.slug}`} className={footerLinkClassName}>
+                      {town.label}
+                    </NavLink>
+                  </li>
+                ))}
                 <li>
                   <NavLink to="/events" className={footerLinkClassName}>
                     Events
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink to="/shops/add" className={footerLinkClassName}>
-                    Add a shop
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink to="/about" className={footerLinkClassName}>
-                    About Us
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink to="/methodology" className={footerLinkClassName}>
-                    How ratings work
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink to="/blog" className={footerLinkClassName}>
-                    Blog
                   </NavLink>
                 </li>
               </ul>
@@ -81,7 +59,7 @@ export function Footer() {
         </div>
 
         <p className="site-footer-copyright">
-          &copy; 2026 Attyc (a Division of Create Money LLC). All rights reserved.
+          &copy; 2026 Create Money LLC, doing business as aroundd. All rights reserved.
         </p>
       </div>
     </footer>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { absoluteUrl } from '../lib/site'
-import { trackShopShared } from '../lib/analytics'
+import { trackPlaceShared } from '../lib/analytics'
 import type { Shop } from '../types/database'
 
 type ShareShopButtonProps = {
@@ -20,14 +20,14 @@ function CopyLinkIcon() {
 
 export function ShareShopButton({ shop }: ShareShopButtonProps) {
   const [copied, setCopied] = useState(false)
-  const shopUrl = absoluteUrl(`/shops/${shop.id}`)
+  const shopUrl = absoluteUrl(`/places/${shop.id}`)
   const canNativeShare =
     typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(shopUrl)
-      trackShopShared({ shop_id: shop.id, method: 'copy_link' })
+      trackPlaceShared({ place_id: shop.id, method: 'copy_link' })
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2500)
     } catch {
@@ -43,10 +43,10 @@ export function ShareShopButton({ shop }: ShareShopButtonProps) {
     try {
       await navigator.share({
         title: shop.name,
-        text: `Check out ${shop.name} on Attyc`,
+        text: `${shop.name} on aroundd`,
         url: shopUrl,
       })
-      trackShopShared({ shop_id: shop.id, method: 'native_share' })
+      trackPlaceShared({ place_id: shop.id, method: 'native_share' })
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return

@@ -1,4 +1,4 @@
-const CHUNK_RELOAD_KEY = 'attyc-chunk-reload'
+const CHUNK_RELOAD_KEY = 'aroundd-chunk-reload'
 
 const CHUNK_LOAD_ERROR =
   /Failed to fetch dynamically imported module|Loading chunk [\da-zA-Z_-]+ failed|Importing a module script failed/i

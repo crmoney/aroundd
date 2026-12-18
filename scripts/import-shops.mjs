@@ -14,7 +14,7 @@ const CENSUS_GEOCODE_URL =
   'https://geocoding.geo.census.gov/geocoder/locations/onelineaddress'
 const PLACES_TEXT_SEARCH_URL = 'https://places.googleapis.com/v1/places:searchText'
 const LOOKUP_CACHE_FILENAME = 'lookup-cache.json'
-const NOMINATIM_USER_AGENT = 'Attyc shop import (hello@attyc.co)'
+const NOMINATIM_USER_AGENT = 'aroundd place import (hello@createmoney.co)'
 const CREATOR_EMAIL = 'hello@createmoney.co'
 const GOOGLE_PLACE_ID_NULLABLE = true
 const RATE_LIMIT_MS = 1000

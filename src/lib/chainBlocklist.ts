@@ -12,10 +12,10 @@ export const CHAIN_BLOCKLIST = [
 export const CHAIN_ALLOWLIST = ['Half Price Books'] as const
 
 export const BLOCKED_CHAIN_MESSAGE =
-  "Attyc is for independent shops, so chains can't be added. Think we got this wrong? Email hello@attyc.co."
+  "Chains can't be added. Think we got this wrong? Email hello@createmoney.co."
 
 export const ARCHIVED_SHOP_MESSAGE =
-  "This shop is already in our system but isn't listed yet. Email hello@attyc.co and we'll get it added."
+  "This place is already in our system but isn't listed yet. Email hello@createmoney.co and we'll get it added."
 
 function normalizeForMatch(value: string): string {
   return value.toLowerCase().replace(/\s+/g, ' ').trim()

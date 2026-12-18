@@ -12,12 +12,12 @@ export const SHOP_EVENT_TYPES = [
 export type ShopEventType = (typeof SHOP_EVENT_TYPES)[number]
 
 export const SHOP_EVENT_TYPE_LABELS: Record<ShopEventType, string> = {
-  author_event: 'Author event',
-  book_club: 'Book club',
+  author_event: 'Talk',
+  book_club: 'Club meetup',
   story_time: 'Story time',
-  listening_party: 'Listening party',
+  listening_party: 'Listening session',
   live_music: 'Live music',
-  record_swap: 'Record swap',
+  record_swap: 'Swap',
   workshop: 'Workshop',
   other: 'Event',
 }
@@ -95,6 +95,7 @@ export type ShopEventWithShop = ShopEvent & {
     city: string | null
     state: string | null
     address: string
+    google_place_id: string | null
     is_closed: boolean
     is_archived: boolean
   }

@@ -76,6 +76,8 @@ function mapRpcRow(raw: Record<string, unknown>): ShopEventWithShop | null {
       city: shopObj.city != null ? String(shopObj.city) : null,
       state: shopObj.state != null ? String(shopObj.state) : null,
       address: String(shopObj.address ?? ''),
+      google_place_id:
+        shopObj.google_place_id != null ? String(shopObj.google_place_id) : null,
       is_closed: Boolean(shopObj.is_closed),
       is_archived: false,
     },
