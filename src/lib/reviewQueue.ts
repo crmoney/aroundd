@@ -1,4 +1,5 @@
 import { assertSupabaseConfigured } from './env'
+import { htmlToPlainText, plainTextOrNull } from './plainText'
 import { supabase } from './supabase'
 import type { NewsCategory } from './hubContent'
 
@@ -95,10 +96,17 @@ export async function loadReviewQueue(): Promise<ReviewQueue> {
   if (eventsResult.error) throw eventsResult.error
   if (newsResult.error) throw newsResult.error
 
-  const events = (eventsResult.data ?? []).map((row) => ({
-    ...(row as unknown as PendingEvent),
-    shop: one(row.shop as PendingEvent['shop'] | PendingEvent['shop'][]),
-  }))
+  const events = (eventsResult.data ?? []).map((row) => {
+    const event = row as unknown as PendingEvent
+    return {
+      ...event,
+      title: htmlToPlainText(event.title),
+      venue_name: plainTextOrNull(event.venue_name),
+      venue_address: plainTextOrNull(event.venue_address),
+      price_text: plainTextOrNull(event.price_text),
+      shop: one(row.shop as PendingEvent['shop'] | PendingEvent['shop'][]),
+    }
+  })
   const news = (newsResult.data ?? []) as PendingNews[]
 
   const eventSourceIds = [...new Set(events.map((row) => row.source_id).filter((id): id is string => Boolean(id)))]

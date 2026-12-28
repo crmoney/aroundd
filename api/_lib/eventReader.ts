@@ -20,6 +20,7 @@ import {
 } from './eventNormalize.js'
 import { classifyNetworkError, httpFailureReason } from './fetchErrors.js'
 import { fetchWithHostPolicies } from './hostFetch.js'
+import { htmlToPlainLines, htmlToPlainText, plainTextOrNull } from './plainText.js'
 
 export const MAX_REQUESTS_PER_SOURCE = 25
 /** Pages of The Events Calendar REST results to follow (50 events each). */
@@ -46,6 +47,8 @@ export type ParsedEventFact = {
     /** Full one-line address when the source gives it as free text (e.g. .ics LOCATION). */
     address?: string
   }
+  /** Venue text to store as-is when no place matches (set by .ics LOCATION). */
+  venue?: { name: string | null; address: string | null }
   isFree: boolean
   priceText: string | null
   performers: string[]
@@ -544,12 +547,28 @@ function icalDateToIso(value: unknown): string | undefined {
   return undefined
 }
 
-function icalText(value: unknown): string {
-  if (typeof value === 'string') return value.trim()
+function icalRawText(value: unknown): string {
+  if (typeof value === 'string') return value
   if (value && typeof value === 'object' && 'val' in value) {
-    return String((value as { val: unknown }).val ?? '').trim()
+    return String((value as { val: unknown }).val ?? '')
   }
   return ''
+}
+
+/** .ics LOCATION: first line is the venue name, any remaining lines are the address. */
+export function parseIcsLocation(raw: unknown): {
+  venue: NonNullable<ParsedEventFact['venue']>
+  location: ParsedEventFact['location']
+} | null {
+  const lines = htmlToPlainLines(icalRawText(raw).replace(/\\n/gi, '\n'))
+  if (lines.length === 0) return null
+  const name = lines[0].slice(0, 200)
+  const address = lines.slice(1).join(', ').slice(0, 300) || null
+  const parsed = parseLocationText(lines.join(', '))
+  return {
+    venue: { name, address },
+    location: { ...parsed, name: parsed?.name ?? name },
+  }
 }
 
 /** Split a free-text LOCATION like "Venue, 123 Main St, Savannah, GA 31401". */
@@ -599,18 +618,20 @@ export function parseIcsEvents(text: string): ParsedEventFact[] {
 
     for (const occurrence of icsOccurrences(entry)) {
       const source = occurrence.event
-      const title = icalText(source.summary)
+      const title = htmlToPlainText(icalRawText(source.summary))
       const startDate = icalDateToIso(occurrence.start)
       if (!title || !startDate) continue
-      const description = icalText(source.description).replace(/\s+/g, ' ').slice(0, 2000)
+      const description = htmlToPlainText(icalRawText(source.description).replace(/\\n/gi, '\n')).slice(0, 2000)
       const isFree = textClearlySaysFree(title, description)
       const uid = typeof entry.uid === 'string' && entry.uid.trim() ? entry.uid.trim() : null
+      const place = parseIcsLocation(source.location)
       facts.push({
         title: stripImportedEventTitle(title),
         startDate,
         endDate: icalDateToIso(occurrence.end),
         cancelled: String(source.status ?? '').toUpperCase() === 'CANCELLED',
-        location: parseLocationText(icalText(source.location)),
+        location: place?.location,
+        venue: place ? place.venue : { name: null, address: null },
         isFree,
         priceText: null,
         performers: [],
@@ -645,6 +666,8 @@ export type ReadEventsOptions = {
   checkRobots?: boolean
   /** IANA zone used for source dates that carry no offset. */
   timezone?: string
+  /** Epoch ms; no new request starts after this, and requests are cut short to end by it. */
+  deadlineAt?: number
   /** @internal shared fetch budget for fan-out reads */
   _session?: ReadSession
 }
@@ -653,6 +676,7 @@ type ReadSession = {
   robots: RobotsCache
   checkRobots: boolean
   timezone: string
+  deadlineAt: number | null
   requestsUsed: number
   detailFetchWarnings: number
 }
@@ -666,6 +690,7 @@ function createReadSession(options: ReadEventsOptions): ReadSession {
       robots: options.robots ?? new RobotsCache(),
       checkRobots: options.checkRobots !== false,
       timezone: options.timezone ?? 'America/New_York',
+      deadlineAt: options.deadlineAt ?? null,
       requestsUsed: 0,
       detailFetchWarnings: 0,
     }
@@ -680,11 +705,15 @@ async function fetchProtectedPage(
   if (session.requestsUsed >= MAX_REQUESTS_PER_SOURCE) {
     throw new Error('fetch_failed')
   }
+  const remainingMs = session.deadlineAt == null ? FETCH_TIMEOUT_MS : session.deadlineAt - Date.now()
+  if (remainingMs < 1_000) {
+    throw new Error('timeout')
+  }
   session.requestsUsed += 1
   if (session.checkRobots) {
     await session.robots.assertAllowed(url)
   }
-  return fetchUrlContent(url, accept)
+  return fetchUrlContent(url, accept, Math.min(FETCH_TIMEOUT_MS, remainingMs))
 }
 
 /** Follow The Events Calendar REST pagination for the next EVENT_WINDOW_DAYS. */
@@ -721,9 +750,55 @@ async function readSquarespaceEvents(session: ReadSession, pageUrl: string): Pro
   return dedupeParsedEvents(parseSquarespaceEvents(fetched.body, fetched.finalUrl))
 }
 
+function cleanLocation(location: ParsedEventFact['location']): ParsedEventFact['location'] {
+  if (!location) return undefined
+  const cleaned = {
+    name: plainTextOrNull(location.name) ?? undefined,
+    street: plainTextOrNull(location.street) ?? undefined,
+    city: plainTextOrNull(location.city) ?? undefined,
+    region: plainTextOrNull(location.region) ?? undefined,
+    address: plainTextOrNull(location.address) ?? undefined,
+  }
+  return Object.values(cleaned).some(Boolean) ? cleaned : undefined
+}
+
+/** Every parser's output goes through here: no markup or entities reach the sync or the site. */
+export function cleanParsedEvent(fact: ParsedEventFact): ParsedEventFact | null {
+  const title = htmlToPlainText(fact.title)
+  if (!title) return null
+  return {
+    ...fact,
+    title,
+    location: cleanLocation(fact.location),
+    venue: fact.venue
+      ? {
+          name: plainTextOrNull(fact.venue.name, 200),
+          address: plainTextOrNull(fact.venue.address, 300),
+        }
+      : undefined,
+    priceText: plainTextOrNull(fact.priceText),
+    performers: fact.performers.map((name) => htmlToPlainText(name)).filter(Boolean),
+    description: plainTextOrNull(fact.description, 2000),
+  }
+}
+
 export async function readEventsFromUrl(
   rawUrl: string,
   options: ReadEventsOptions = {},
+): Promise<{ events: ParsedEventFact[]; finalUrl: string; ogTitle?: string; detailFetchWarnings: number }> {
+  const result = await readEventsFromUrlRaw(rawUrl, options)
+  return {
+    ...result,
+    events: result.events
+      .map(cleanParsedEvent)
+      .filter((event): event is ParsedEventFact => event != null),
+    ogTitle: result.ogTitle ? htmlToPlainText(result.ogTitle) || undefined : undefined,
+  }
+}
+
+async function readEventsFromUrlRaw(
+  rawUrl: string,
+  options: ReadEventsOptions,
 ): Promise<{ events: ParsedEventFact[]; finalUrl: string; ogTitle?: string; detailFetchWarnings: number }> {
   const session = createReadSession(options)
   const startUrl = validatePublicUrl(rawUrl)

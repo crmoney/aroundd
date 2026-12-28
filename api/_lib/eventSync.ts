@@ -14,6 +14,7 @@ import {
   type TownPlace,
 } from './eventNormalize.js'
 import { isFetchFailureReason, resolveFetchFailure } from './fetchErrors.js'
+import { htmlToPlainText, plainTextOrNull } from './plainText.js'
 import { normalizeWebsiteHost } from './websiteHost.js'
 import { refillPeopleForSource } from './eventPeopleRefill.js'
 import { EVENT_WINDOW_DAYS, type ParsedEventFact, readEventsFromUrl, RobotsCache } from './eventReader.js'
@@ -235,8 +236,16 @@ export class SyncContext {
   private towns: Map<string, TownRow> | null = null
   private placesByTown = new Map<string, Promise<PlaceRow[]>>()
 
-  constructor(supabase: SupabaseClient) {
+  /** Epoch ms when reads and saves for the current run must stop. */
+  readonly deadline: number | null
+
+  constructor(supabase: SupabaseClient, deadline: number | null = null) {
     this.supabase = supabase
+    this.deadline = deadline
+  }
+
+  timeUp(): boolean {
+    return this.deadline != null && Date.now() >= this.deadline
   }
 
   async town(slug: string): Promise<TownRow | null> {
@@ -383,6 +392,7 @@ export async function syncEventSource(
       robots: ctx.robots,
       checkRobots: true,
       timezone,
+      deadlineAt: ctx.deadline ?? undefined,
     })
     events = readResult.events
     result.detailFetchWarnings += readResult.detailFetchWarnings
@@ -429,7 +439,12 @@ export async function syncEventSource(
     if (url) urlCounts.set(url, (urlCounts.get(url) ?? 0) + 1)
   }
 
+  let stoppedEarly = false
   for (const fact of events) {
+    if (ctx.timeUp()) {
+      stoppedEarly = true
+      break
+    }
     if (!isValidDate(fact.startDate)) continue
     if (fact.endDate && !isValidDate(fact.endDate)) fact.endDate = undefined
     if (isTooFarFuture(fact.startDate) || isPastEvent(fact)) continue
@@ -447,9 +462,12 @@ export async function syncEventSource(
       const matched = matchPlaceInTown(fact.location, placeCandidates)
       if (matched) {
         shopId = matched.id
+      } else if (fact.venue) {
+        venueName = plainTextOrNull(fact.venue.name, 200)
+        venueAddress = plainTextOrNull(fact.venue.address, 300)
       } else {
-        venueName = fact.location?.name?.trim().slice(0, 200) || null
-        venueAddress = formatVenueAddress(fact.location)
+        venueName = plainTextOrNull(fact.location?.name, 200)
+        venueAddress = plainTextOrNull(formatVenueAddress(fact.location), 300)
       }
     }
     const placeName = shop?.name ?? (shopId ? placeNames.get(shopId) : null) ?? venueName ?? ''
@@ -465,7 +483,7 @@ export async function syncEventSource(
     const priceText = formatAutoPriceLabel(fact.isFree, fact.priceText)
 
     const fields: Record<string, unknown> = {
-      title: fact.title.slice(0, 300),
+      title: htmlToPlainText(fact.title).slice(0, 300),
       event_type: eventType,
       starts_at: fact.startDate,
       ends_at: fact.endDate ?? null,
@@ -556,25 +574,34 @@ export async function syncEventSource(
     }
   }
 
-  try {
-    const refill = await refillPeopleForSource(supabase, {
-      sourceId: source.id,
-      placeName: shop?.name ?? '',
-      robots: ctx.robots,
-    })
-    result.detailFetchWarnings += refill.warnings
-  } catch (refillErr) {
-    result.detailFetchWarnings += 1
-    console.warn('People refill failed:', {
-      sourceId: source.id,
-      error: shortSyncError(refillErr),
-    })
+  if (!stoppedEarly && !ctx.timeUp()) {
+    try {
+      const refill = await refillPeopleForSource(supabase, {
+        sourceId: source.id,
+        placeName: shop?.name ?? '',
+        robots: ctx.robots,
+        deadlineAt: ctx.deadline ?? undefined,
+      })
+      result.detailFetchWarnings += refill.warnings
+    } catch (refillErr) {
+      result.detailFetchWarnings += 1
+      console.warn('People refill failed:', {
+        sourceId: source.id,
+        error: shortSyncError(refillErr),
+      })
+    }
   }
+
+  const notes = [
+    result.saveErrors > 0 ? `${result.saveErrors} event(s) could not be saved` : null,
+    stoppedEarly ? 'Time limit reached; remaining events will be added on the next check' : null,
+  ].filter(Boolean)
+  if (stoppedEarly) result.error = notes.join('; ')
 
   await updateSourceRow(supabase, source.id, {
     last_checked_at: nowIso,
     last_status: result.status,
-    last_error: result.saveErrors > 0 ? `${result.saveErrors} event(s) could not be saved` : null,
+    last_error: notes.length > 0 ? notes.join('; ') : null,
     last_found_count: events.length,
     consecutive_failures: 0,
   })
@@ -592,6 +619,8 @@ export type SyncSourceProgress = {
 export type RunEventSyncOptions = {
   sourceIds?: string[]
   deadlineMs?: number
+  /** Also cut reads, saves and the people refill short at the deadline (not just new sources). */
+  stopReadsAtDeadline?: boolean
   /** Max sources in flight; never two on the same hostname at once */
   parallelSources?: number
   onSourceComplete?: (progress: SyncSourceProgress) => void
@@ -649,7 +678,7 @@ export async function runEventSync(
   options: RunEventSyncOptions = {},
 ): Promise<SyncRunSummary> {
   const deadline = Date.now() + (options.deadlineMs ?? 45_000)
-  const ctx = new SyncContext(supabase)
+  const ctx = new SyncContext(supabase, options.stopReadsAtDeadline ? deadline : null)
 
   let query = supabase
     .from('shop_event_sources')

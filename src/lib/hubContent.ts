@@ -1,4 +1,5 @@
 import { assertSupabaseConfigured } from './env'
+import { htmlToPlainText, plainTextOrNull } from './plainText'
 import { supabase } from './supabase'
 
 export type PublishStatus = 'published' | 'hidden'
@@ -235,7 +236,7 @@ export async function listTownWeekEvents(townSlug: string): Promise<TownWeekEven
     if (shop?.is_archived) continue
     events.push({
       id: row.id,
-      title: row.title,
+      title: htmlToPlainText(row.title),
       event_type: row.event_type,
       starts_at: row.starts_at,
       ends_at: row.ends_at,
@@ -243,7 +244,7 @@ export async function listTownWeekEvents(townSlug: string): Promise<TownWeekEven
       is_free: row.is_free,
       event_url: row.event_url,
       status: row.status === 'cancelled' ? 'cancelled' : 'published',
-      venue_name: row.venue_name ?? null,
+      venue_name: plainTextOrNull(row.venue_name),
       shop: shop ? { name: shop.name, neighborhood: shop.neighborhood ?? null } : null,
     })
   }

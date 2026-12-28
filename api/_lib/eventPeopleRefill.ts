@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchStructuredPerformersForEventUrl } from './eventPeopleFetch.js'
-import { RobotsCache } from './eventReader.js'
+import { FETCH_TIMEOUT_MS, RobotsCache } from './eventReader.js'
 
 const MAX_REFILL_ATTEMPTS_PER_SOURCE = 3
 const REFILL_COOLDOWN_DAYS = 7
@@ -33,13 +33,18 @@ export async function refillPeopleForSource(
     sourceId: string
     placeName: string
     robots: RobotsCache
+    /** Epoch ms; each detail fetch may take up to FETCH_TIMEOUT_MS, so none starts closer than that. */
+    deadlineAt?: number
   },
 ): Promise<PeopleRefillResult> {
   const result: PeopleRefillResult = { attempts: 0, filled: 0, warnings: 0 }
 
   const cutoff = eventListCutoffIso()
   const cooldown = refillCooldownIso()
-  const deadline = Date.now() + DETAIL_BUDGET_MS
+  const deadline = Math.min(
+    Date.now() + DETAIL_BUDGET_MS,
+    options.deadlineAt == null ? Number.POSITIVE_INFINITY : options.deadlineAt - FETCH_TIMEOUT_MS,
+  )
 
   type RefillRow = {
     id: string

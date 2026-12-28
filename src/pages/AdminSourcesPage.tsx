@@ -23,6 +23,7 @@ import {
 } from '../lib/eventTypes'
 import { formatRelativeTime } from '../lib/formatRelative'
 import { isHttpUrl, recordErrorMessage } from '../lib/hubContent'
+import { friendlySourceStatus } from '../lib/sourceStatus'
 import {
   createNewsSource,
   deleteNewsSource,
@@ -36,21 +37,15 @@ import { listTowns, type Town } from '../lib/towns'
 
 type Tab = 'events' | 'news'
 
-const STATUS_LABELS: Record<string, string> = {
-  ok: 'OK',
-  no_events_found: 'No events found',
-  no_items_found: 'No items found',
-  blocked_url: 'Blocked URL',
-  robots_disallowed: 'Blocked by robots.txt',
-  timeout: 'Timed out',
-  not_supported: 'Format not supported',
-  fetch_failed: 'Could not fetch',
-  rate_limited: 'Rate limited',
-}
-
 function statusLabel(status: string | null): string {
   if (!status) return '—'
-  return STATUS_LABELS[status] ?? status
+  return friendlySourceStatus(status)
+}
+
+/** Raw code and stored error, kept on hover for debugging. */
+function statusTitle(status: string | null, error: string | null): string | undefined {
+  if (!status) return undefined
+  return error ? `${status}: ${error}` : status
 }
 
 type EventSourceForm = {
@@ -95,6 +90,8 @@ function SourcesAdmin() {
   const [syncingId, setSyncingId] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [eventForm, setEventForm] = useState<EventSourceForm | null>(null)
   const [newsForm, setNewsForm] = useState<NewsSourceForm | null>(null)
 
@@ -220,12 +217,14 @@ function SourcesAdmin() {
   async function handleCheckEventSource(source: ShopEventSourceWithShop) {
     setSyncingId(source.id)
     await runAction(async () => {
-      const summary = await syncEventSourceNow(source.id)
-      const failed = summary.failedSources[0]
-      if (failed) throw new Error(failed.error ?? statusLabel(failed.status))
+      const { check, summary } = await syncEventSourceNow(source.id)
+      if (!check.ok || !summary) {
+        setError(`${eventSourceLabel(source)}: ${check.message}`)
+        return
+      }
       const found = summary.sourceResults[0]?.foundCount ?? 0
       setNotice(
-        `${eventSourceLabel(source)}: found ${found}, ${summary.addedPublished} published, ${summary.addedPending} waiting for review, ${summary.updated} updated${summary.saveErrors ? `, ${summary.saveErrors} could not be saved` : ''}.`,
+        `${eventSourceLabel(source)}: found ${found}, ${summary.addedPublished} published, ${summary.addedPending} waiting for review, ${summary.updated} updated${summary.saveErrors ? `, ${summary.saveErrors} could not be saved` : ''}.${check.detail ? ` ${check.detail}.` : ''}`,
       )
     }, 'Check failed')
     setSyncingId(null)
@@ -234,7 +233,11 @@ function SourcesAdmin() {
   async function handleCheckNewsSource(source: NewsSource) {
     setSyncingId(source.id)
     await runAction(async () => {
-      const summary = await syncNewsSourceNow(source.id)
+      const { check, summary } = await syncNewsSourceNow(source.id)
+      if (!check.ok || !summary) {
+        setError(`${source.name}: ${check.message}`)
+        return
+      }
       setNotice(
         `${source.name}: ${summary.addedPublished} published, ${summary.addedPending} waiting for review, ${summary.skippedIrrelevant} not relevant${summary.aiErrors + summary.saveErrors ? `, ${summary.aiErrors + summary.saveErrors} errors` : ''}.`,
       )
@@ -242,14 +245,44 @@ function SourcesAdmin() {
     setSyncingId(null)
   }
 
+  function openDelete(target: DeleteTarget) {
+    setDeleteError(null)
+    setDeleteTarget(target)
+  }
+
+  function closeDelete() {
+    if (deleting) return
+    setDeleteTarget(null)
+    setDeleteError(null)
+  }
+
   async function handleDeleteConfirm() {
     if (!deleteTarget) return
     const target = deleteTarget
+    const label = target.tab === 'events' ? eventSourceLabel(target.source) : target.source.name
+    setDeleting(true)
+    setDeleteError(null)
+    setError(null)
+    setNotice(null)
+    try {
+      if (target.tab === 'events') await deleteEventSource(target.source.id)
+      else await deleteNewsSource(target.source.id)
+    } catch (err) {
+      const message = recordErrorMessage(err, 'Failed to delete source')
+      console.error('Delete source failed:', { sourceId: target.source.id, error: err })
+      setDeleteError(message)
+      setError(`Could not delete ${label}: ${message}`)
+      setDeleting(false)
+      return
+    }
+    setDeleting(false)
     setDeleteTarget(null)
-    await runAction(
-      () => (target.tab === 'events' ? deleteEventSource(target.source.id) : deleteNewsSource(target.source.id)),
-      'Failed to delete source',
-    )
+    setNotice(`Deleted ${label}.`)
+    try {
+      await reload()
+    } catch (err) {
+      setError(recordErrorMessage(err, 'Deleted, but the list could not be refreshed'))
+    }
   }
 
   function townSelect(value: string, onChange: (town: string) => void) {
@@ -524,7 +557,9 @@ function SourcesAdmin() {
                       </button>
                     </td>
                     <td>{formatRelativeTime(source.last_checked_at)}</td>
-                    <td title={source.last_error ?? undefined}>{statusLabel(source.last_status)}</td>
+                    <td className="source-status" title={statusTitle(source.last_status, source.last_error)}>
+                      {statusLabel(source.last_status)}
+                    </td>
                     <td>{source.last_found_count ?? '—'}</td>
                     <td>{source.consecutive_failures}</td>
                     <td>
@@ -540,7 +575,7 @@ function SourcesAdmin() {
                         <button
                           type="button"
                           className="text-button"
-                          onClick={() => setDeleteTarget({ tab: 'events', source })}
+                          onClick={() => openDelete({ tab: 'events', source })}
                         >
                           Delete
                         </button>
@@ -607,7 +642,9 @@ function SourcesAdmin() {
                     </button>
                   </td>
                   <td>{formatRelativeTime(source.last_checked_at)}</td>
-                  <td title={source.last_error ?? undefined}>{statusLabel(source.last_status)}</td>
+                  <td className="source-status" title={statusTitle(source.last_status, source.last_error)}>
+                    {statusLabel(source.last_status)}
+                  </td>
                   <td>{source.last_found_count ?? '—'}</td>
                   <td>{source.consecutive_failures}</td>
                   <td>
@@ -623,7 +660,7 @@ function SourcesAdmin() {
                       <button
                         type="button"
                         className="text-button"
-                        onClick={() => setDeleteTarget({ tab: 'news', source })}
+                        onClick={() => openDelete({ tab: 'news', source })}
                       >
                         Delete
                       </button>
@@ -637,18 +674,27 @@ function SourcesAdmin() {
       )}
 
       {deleteTarget ? (
-        <ConfirmDialog title="Delete this source?" onClose={() => setDeleteTarget(null)}>
-          <p className="form-help">
-            Stop checking{' '}
-            {deleteTarget.tab === 'events' ? eventSourceLabel(deleteTarget.source) : deleteTarget.source.name}?
-            Items already added stay where they are.
+        <ConfirmDialog title="Delete this source?" onClose={closeDelete}>
+          <p>
+            <strong>
+              {deleteTarget.tab === 'events' ? eventSourceLabel(deleteTarget.source) : deleteTarget.source.name}
+            </strong>
           </p>
+          <p className="form-help">
+            {deleteTarget.tab === 'events' ? 'Events' : 'News items'} it already added will stay.
+          </p>
+          {deleteError ? <LiveAlert message={deleteError} /> : null}
           <div className="form-actions">
-            <button type="button" className="button button-destructive" onClick={handleDeleteConfirm}>
-              Delete
-            </button>
-            <button type="button" className="button button-secondary" onClick={() => setDeleteTarget(null)}>
+            <button type="button" className="button button-secondary" disabled={deleting} onClick={closeDelete}>
               Cancel
+            </button>
+            <button
+              type="button"
+              className="button button-destructive"
+              disabled={deleting}
+              onClick={handleDeleteConfirm}
+            >
+              {deleting ? 'Deleting…' : 'Delete'}
             </button>
           </div>
         </ConfirmDialog>

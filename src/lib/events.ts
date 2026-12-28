@@ -17,8 +17,10 @@ import { buildIlikePattern, sanitizeUserFilterText } from './postgrestFilter'
 import { assertSupabaseConfigured } from './env'
 import { supabase } from './supabase'
 import { eventListCutoffIso, isEventPast } from './eventDateTime'
+import { htmlToPlainText, plainParagraphsOrNull, plainTextOrNull } from './plainText'
 import type {
   AdminShopEvent,
+  ShopEvent,
   ShopEventInput,
   ShopEventStatus,
   ShopEventType,
@@ -92,27 +94,40 @@ function asEventRow(row: unknown): Record<string, unknown> {
   return row as Record<string, unknown>
 }
 
+/** Imported text can carry markup or entities; the site only ever shows plain text. */
+function plainEventText<T extends ShopEvent>(event: T): T {
+  return {
+    ...event,
+    title: htmlToPlainText(event.title),
+    description: plainParagraphsOrNull(event.description),
+    venue_name: plainTextOrNull(event.venue_name),
+    venue_address: plainTextOrNull(event.venue_address),
+    price_text: plainTextOrNull(event.price_text),
+    people: Array.isArray(event.people) ? event.people.map(htmlToPlainText).filter(Boolean) : [],
+  }
+}
+
 function mapEventRow(row: Record<string, unknown>): ShopEventWithShop | null {
   const shop = row.shop as ShopEventWithShop['shop'] | null
   if (!shop || shop.is_archived) return null
 
   const { shop: _shop, ...event } = row
-  return {
+  return plainEventText({
     ...(event as ShopEventWithShop),
     people_from_title: event.people_from_title === true,
     shop,
-  }
+  })
 }
 
 function mapAdminEventRow(row: Record<string, unknown>): AdminShopEvent {
   const shopRaw = row.shop as AdminShopEvent['shop'] | AdminShopEvent['shop'][] | null
   const shop = Array.isArray(shopRaw) ? (shopRaw[0] ?? null) : shopRaw
   const { shop: _shop, ...event } = row
-  return {
+  return plainEventText({
     ...(event as AdminShopEvent),
     people_from_title: event.people_from_title === true,
     shop: shop ?? null,
-  }
+  })
 }
 
 async function townForShop(shopId: string | null): Promise<string | null> {

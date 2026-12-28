@@ -3,6 +3,7 @@ import { AnthropicError, askAnthropicText, parseModelJsonObject } from './anthro
 import { RobotsCache } from './eventReader.js'
 import { readFeed, type FeedItem } from './feedReader.js'
 import { isFetchFailureReason, resolveFetchFailure } from './fetchErrors.js'
+import { htmlToPlainText } from './plainText.js'
 
 export const NEWS_CATEGORIES = [
   'development',
@@ -19,6 +20,8 @@ export const DEFAULT_MAX_AI_CALLS = 150
 const RECENT_DAYS = 7
 /** Newest items first; anything past this per feed waits for the next run. */
 const MAX_ITEMS_PER_FEED = 40
+const AI_CALL_TIMEOUT_MS = 30_000
+const MIN_AI_CALL_MS = 5_000
 
 export type NewsSourceRow = {
   id: string
@@ -121,7 +124,7 @@ export function buildNewsPrompt(town: TownInfo, item: FeedItem, today: string): 
 }
 
 function cleanText(value: unknown, max: number): string {
-  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : ''
+  return typeof value === 'string' ? htmlToPlainText(value).slice(0, max).trim() : ''
 }
 
 export function validateNewsJudgement(value: Record<string, unknown> | null, today: string): NewsJudgement | null {
@@ -247,13 +250,17 @@ async function syncNewsSource(
 
   const today = isoDateInZone(new Date(), town.timezone)
   for (const item of fresh) {
-    if (budget.used >= budget.limit || Date.now() >= deadline) break
+    const remainingMs = deadline - Date.now()
+    if (budget.used >= budget.limit || remainingMs < MIN_AI_CALL_MS) break
 
     budget.used += 1
     result.aiCalls += 1
     let judgement: NewsJudgement | null
     try {
-      const raw = await askAnthropicText(buildNewsPrompt(town, item, today), { maxTokens: 400 })
+      const raw = await askAnthropicText(buildNewsPrompt(town, item, today), {
+        maxTokens: 400,
+        timeoutMs: Math.min(AI_CALL_TIMEOUT_MS, remainingMs),
+      })
       judgement = validateNewsJudgement(parseModelJsonObject(raw), today)
     } catch (err) {
       result.aiErrors += 1

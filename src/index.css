@@ -540,6 +540,52 @@ fieldset.field legend {
   color: var(--primary);
 }
 
+.button-destructive {
+  background: #b42318;
+  border-color: #b42318;
+  color: #fff;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.form-error {
+  color: #b42318;
+  overflow-wrap: anywhere;
+}
+
+.dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(27, 26, 31, 0.45);
+}
+
+.dialog-panel {
+  width: min(28rem, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 16px;
+  padding: 1.5rem;
+  box-shadow: 0 12px 40px rgba(27, 26, 31, 0.2);
+}
+
+.dialog-panel p {
+  margin-bottom: 0.75rem;
+}
+
+.dialog-panel .form-actions {
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+
 .text-button {
   background: none;
   border: 0;
@@ -811,6 +857,15 @@ fieldset.field legend {
 
 .admin-nav-count {
   margin-left: 0.3rem;
+}
+
+.event-detail-description {
+  white-space: pre-line;
+}
+
+.source-status {
+  max-width: 18rem;
+  white-space: normal;
 }
 
 .review-list {

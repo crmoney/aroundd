@@ -2,6 +2,7 @@ import type { PostgrestError } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { isEventPast } from './eventDateTime'
 import type { ShopEventType, ShopEventWithShop } from './eventTypes'
+import { htmlToPlainText, plainParagraphsOrNull } from './plainText'
 import type { PublicEventsFilters } from './events'
 
 /** Server caps in public_events_near / shops_within_miles. */
@@ -54,7 +55,7 @@ function mapRpcRow(raw: Record<string, unknown>): ShopEventWithShop | null {
     venue_name: null,
     venue_address: null,
     source_id: null,
-    title: String(raw.title),
+    title: htmlToPlainText(raw.title),
     event_type: raw.event_type as ShopEventType,
     people: Array.isArray(raw.people) ? (raw.people as string[]) : [],
     starts_at: String(raw.starts_at),
@@ -63,7 +64,7 @@ function mapRpcRow(raw: Record<string, unknown>): ShopEventWithShop | null {
     is_free: Boolean(raw.is_free),
     price_text: raw.price_text != null ? String(raw.price_text) : null,
     event_url: raw.event_url != null ? String(raw.event_url) : null,
-    description: raw.description != null ? String(raw.description) : null,
+    description: plainParagraphsOrNull(raw.description),
     status: raw.status as ShopEventWithShop['status'],
     source: 'manual',
     source_url: null,

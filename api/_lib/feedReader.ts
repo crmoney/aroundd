@@ -1,6 +1,6 @@
 import Parser from 'rss-parser'
-import { parse as parseHtml } from 'node-html-parser'
 import { fetchUrlContent, RobotsCache, validatePublicUrl } from './eventReader.js'
+import { htmlToPlainText } from './plainText.js'
 
 const FEED_ACCEPT =
   'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.5'
@@ -14,8 +14,7 @@ export type FeedItem = {
 }
 
 function plainText(value: string | undefined): string {
-  if (!value) return ''
-  return parseHtml(value).text.replace(/\s+/g, ' ').trim()
+  return htmlToPlainText(value)
 }
 
 /** Cut at a word boundary so the model only ever sees a short teaser, never the article. */
@@ -66,7 +65,7 @@ export async function readFeed(feedUrl: string, robots: RobotsCache): Promise<Fe
     const link = normalizeLink(item.link, finalUrl)
     if (!title || !link) continue
     // RSS <description> becomes contentSnippet; Atom <summary> is the teaser and <content> may be the full article.
-    const teaser = plainText(item.summary) || item.contentSnippet?.replace(/\s+/g, ' ').trim() || ''
+    const teaser = plainText(item.summary) || plainText(item.contentSnippet)
     items.push({
       title: title.slice(0, 300),
       link,

@@ -1,5 +1,5 @@
 import { assertSupabaseConfigured } from './env'
-import { postAdminSync } from './eventSources'
+import { deleteResultError, postAdminSync, type SourceCheckResponse } from './eventSources'
 import { supabase } from './supabase'
 
 export type NewsSource = {
@@ -62,8 +62,9 @@ export async function updateNewsSource(
 
 export async function deleteNewsSource(id: string): Promise<void> {
   assertSupabaseConfigured()
-  const { error } = await supabase.from('news_sources').delete().eq('id', id)
-  if (error) throw error
+  const { data, error } = await supabase.from('news_sources').delete().eq('id', id).select('id')
+  const failure = deleteResultError(error, data, 'Failed to delete news feed')
+  if (failure) throw failure
 }
 
 export type SyncNewsSourceSummary = {
@@ -76,6 +77,6 @@ export type SyncNewsSourceSummary = {
   aiErrors: number
 }
 
-export function syncNewsSourceNow(sourceId: string): Promise<SyncNewsSourceSummary> {
+export function syncNewsSourceNow(sourceId: string): Promise<SourceCheckResponse<SyncNewsSourceSummary>> {
   return postAdminSync<SyncNewsSourceSummary>('/api/sync-news-source', sourceId)
 }

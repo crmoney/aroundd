@@ -1,52 +1,60 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { getBearerToken, requireModerationAdmin } from './_lib/adminAuth.js'
 import { getServiceSupabase } from './_lib/supabaseAdmin.js'
 import { runEventSync, shortSyncError } from './_lib/eventSync.js'
+import {
+  authorizeCheckNow,
+  CHECK_NOW_HARD_STOP_MS,
+  CHECK_NOW_SYNC_BUDGET_MS,
+  CheckTimeoutError,
+  checkOutcome,
+  withHardStop,
+} from './_lib/checkNow.js'
 
-function parseBody(req: VercelRequest): { sourceId?: string } | null {
-  if (!req.body) return null
-  if (typeof req.body === 'string') {
-    try {
-      return JSON.parse(req.body) as { sourceId?: string }
-    } catch {
-      return null
-    }
-  }
-  if (typeof req.body === 'object') {
-    return req.body as { sourceId?: string }
-  }
-  return null
-}
+const TIMEOUT_NOTE = 'Check stopped at the time limit'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST')
-    return res.status(405).json({ error: 'method_not_allowed' })
-  }
-
-  const token = getBearerToken(req)
-  if (!token || !(await requireModerationAdmin(token))) {
-    return res.status(token ? 403 : 401).json({ error: token ? 'forbidden' : 'unauthorized' })
-  }
-
-  const sourceId = parseBody(req)?.sourceId?.trim()
-  if (!sourceId) {
-    return res.status(400).json({ error: 'invalid_request' })
-  }
-
+  let sourceId: string | null = null
   try {
+    sourceId = await authorizeCheckNow(req, res)
+    if (!sourceId) return
+
     const supabase = getServiceSupabase()
-    const summary = await runEventSync(supabase, { sourceIds: [sourceId], deadlineMs: 50_000 })
+    const summary = await withHardStop(
+      runEventSync(supabase, {
+        sourceIds: [sourceId],
+        deadlineMs: CHECK_NOW_SYNC_BUDGET_MS,
+        stopReadsAtDeadline: true,
+      }),
+      CHECK_NOW_HARD_STOP_MS,
+    )
     const sourceResult = summary.sourceResults[0]
     if (!sourceResult) {
-      return res.status(404).json({ error: 'not_found', detail: 'Source not found or turned off' })
+      return res.status(404).json({ error: 'not_found', message: 'Source not found or turned off.' })
     }
-    if (sourceResult.status !== 'ok' && sourceResult.status !== 'no_events_found') {
-      return res.status(502).json({ error: 'sync_failed', detail: sourceResult.error ?? sourceResult.status })
-    }
-    return res.status(200).json(summary)
+    return res.status(200).json({ check: checkOutcome(sourceResult.status, sourceResult.error), summary })
   } catch (error) {
+    if (error instanceof CheckTimeoutError && sourceId) {
+      await recordTimeout(sourceId)
+      return res.status(200).json({ check: checkOutcome('timeout', TIMEOUT_NOTE), summary: null })
+    }
     console.error('Single source sync failed:', { sourceId, error: shortSyncError(error) })
-    return res.status(500).json({ error: 'sync_failed', detail: shortSyncError(error) })
+    if (res.headersSent) return
+    return res.status(500).json({
+      error: 'internal_error',
+      message: 'Something went wrong on our side. Try again later.',
+      detail: shortSyncError(error),
+    })
+  }
+}
+
+async function recordTimeout(sourceId: string): Promise<void> {
+  try {
+    const { error } = await getServiceSupabase()
+      .from('shop_event_sources')
+      .update({ last_checked_at: new Date().toISOString(), last_status: 'timeout', last_error: TIMEOUT_NOTE })
+      .eq('id', sourceId)
+    if (error) console.error('Failed to record source timeout:', { sourceId, error: error.message })
+  } catch (error) {
+    console.error('Failed to record source timeout:', { sourceId, error: shortSyncError(error) })
   }
 }

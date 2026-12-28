@@ -1,5 +1,6 @@
 import type { PostgrestError } from '@supabase/supabase-js'
 import { readJsonResponse, serverErrorMessage } from './apiResponse'
+import { friendlySourceStatus } from './sourceStatus'
 import { supabase } from './supabase'
 import type { EventSourceKind, ShopEventSourceWithShop } from './eventTypes'
 import type { ShopTagOption } from './shops'
@@ -77,9 +78,31 @@ export async function updateEventSource(
   if (error) throw new Error(formatSupabaseError(error, 'Failed to update event source'))
 }
 
+/** Supabase reports a delete that row-level security filtered out as success with no rows. */
+export function deleteResultError(
+  error: PostgrestError | null,
+  deletedRows: unknown[] | null,
+  fallback: string,
+): Error | null {
+  if (error) {
+    const detail = [error.message, error.details, error.hint].filter(Boolean).join(' ')
+    if (error.code === '23503') {
+      return new Error(`Other rows still point at this source, so the database refused the delete: ${detail}`)
+    }
+    return new Error(detail || fallback)
+  }
+  if (!deletedRows || deletedRows.length === 0) {
+    return new Error(
+      'Nothing was deleted. The database did not let this account delete the row (row-level security), or it was already gone.',
+    )
+  }
+  return null
+}
+
 export async function deleteEventSource(id: string): Promise<void> {
-  const { error } = await supabase.from('shop_event_sources').delete().eq('id', id)
-  if (error) throw new Error(formatSupabaseError(error, 'Failed to delete event source'))
+  const { data, error } = await supabase.from('shop_event_sources').delete().eq('id', id).select('id')
+  const failure = deleteResultError(error, data, 'Failed to delete event source')
+  if (failure) throw failure
 }
 
 export type SyncEventSourceSummary = {
@@ -93,31 +116,55 @@ export type SyncEventSourceSummary = {
   sourceResults: Array<{ foundCount: number }>
 }
 
+/** How a single "Check now" went. `ok` is false when the source itself failed (blocked, timeout, ...). */
+export type SourceCheckOutcome = {
+  ok: boolean
+  status: string
+  message: string
+  detail: string | null
+}
+
+export type SourceCheckResponse<T> = {
+  check: SourceCheckOutcome
+  /** Null when the check hit the time limit before finishing. */
+  summary: T | null
+}
+
+function checkRequestError(status: number): string {
+  if (status === 502 || status === 504) return friendlySourceStatus('timeout')
+  return serverErrorMessage(status)
+}
+
 /** POST to an admin sync endpoint with the signed-in user's token. */
-export async function postAdminSync<T>(path: string, sourceId: string): Promise<T> {
+export async function postAdminSync<T>(path: string, sourceId: string): Promise<SourceCheckResponse<T>> {
   const { data: sessionData } = await supabase.auth.getSession()
   const token = sessionData.session?.access_token
   if (!token) throw new Error('Sign in again to run a check.')
 
-  const response = await fetch(path, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ sourceId }),
-  })
-
-  const payload = await readJsonResponse<T & { error?: string; detail?: string }>(response)
-  if (!response.ok) {
-    if (!payload) throw new Error(serverErrorMessage(response.status))
-    throw new Error(payload.detail ?? payload.error ?? 'sync_failed')
+  let response: Response
+  try {
+    response = await fetch(path, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ sourceId }),
+    })
+  } catch {
+    throw new Error("Couldn't reach the server. Check your connection and try again.")
   }
-  if (!payload) throw new Error(serverErrorMessage(response.status))
-  return payload
+
+  const payload = await readJsonResponse<Partial<SourceCheckResponse<T>> & { message?: string; error?: string }>(
+    response,
+  )
+  if (!response.ok || !payload?.check) {
+    throw new Error(payload?.message ?? payload?.error ?? checkRequestError(response.status))
+  }
+  return { check: payload.check, summary: payload.summary ?? null }
 }
 
-export function syncEventSourceNow(sourceId: string): Promise<SyncEventSourceSummary> {
+export function syncEventSourceNow(sourceId: string): Promise<SourceCheckResponse<SyncEventSourceSummary>> {
   return postAdminSync<SyncEventSourceSummary>('/api/sync-event-source', sourceId)
 }
 
